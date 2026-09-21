@@ -23,6 +23,7 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  Tag,
   Trash2,
   TrendingDown,
   TrendingUp,
