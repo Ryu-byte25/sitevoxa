@@ -44,7 +44,7 @@ CREATE INDEX idx_project_members_role
 CREATE OR REPLACE FUNCTION update_project_members_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW.updated_at := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

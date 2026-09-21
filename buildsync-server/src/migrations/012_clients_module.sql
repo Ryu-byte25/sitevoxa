@@ -137,7 +137,7 @@ CREATE INDEX IF NOT EXISTS idx_projects_client_record ON projects(company_id, cl
 CREATE OR REPLACE FUNCTION update_clients_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW.updated_at := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -150,7 +150,7 @@ FOR EACH ROW EXECUTE FUNCTION update_clients_updated_at();
 CREATE OR REPLACE FUNCTION update_client_contacts_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW.updated_at := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -163,7 +163,7 @@ FOR EACH ROW EXECUTE FUNCTION update_client_contacts_updated_at();
 CREATE OR REPLACE FUNCTION update_client_notes_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW.updated_at := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -176,7 +176,7 @@ FOR EACH ROW EXECUTE FUNCTION update_client_notes_updated_at();
 CREATE OR REPLACE FUNCTION update_client_payments_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW.updated_at := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -189,7 +189,7 @@ FOR EACH ROW EXECUTE FUNCTION update_client_payments_updated_at();
 CREATE OR REPLACE FUNCTION update_client_documents_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW.updated_at = NOW();
+    NEW.updated_at := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

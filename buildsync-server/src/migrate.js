@@ -10,7 +10,7 @@ const migrationsDirectory = path.join(__dirname, "migrations");
 
 function stripTransactionStatements(sql) {
   return sql
-    .replace(/^\s*BEGIN\s*;?\s*$/gim, "")
+    // .replace(/^\s*BEGIN\s*;?\s*$/gim, "")
     .replace(/^\s*COMMIT\s*;?\s*$/gim, "")
     .replace(/^\s*ROLLBACK\s*;?\s*$/gim, "")
     .trim();
@@ -84,7 +84,7 @@ const migrationSignatures = {
   "009_activity_schema.sql": {
     tables: ["activity_logs"],
   },
-  "00X_create_workers.sql": {
+  "015_create_workers.sql": {
     tables: ["workers"],
   },
   "010_notifications_schema.sql": {
