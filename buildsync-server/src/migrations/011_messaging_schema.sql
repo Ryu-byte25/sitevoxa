@@ -1,0 +1,10 @@
+CREATE TABLE conversations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE, project_id UUID REFERENCES projects(id) ON DELETE SET NULL, created_by UUID REFERENCES users(id) ON DELETE SET NULL, title VARCHAR(255), is_group BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE TABLE conversation_members (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_read_at TIMESTAMPTZ, UNIQUE (conversation_id, user_id));
+CREATE TABLE messages (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, message TEXT NOT NULL, attachment_url TEXT, attachment_name VARCHAR(255), attachment_type VARCHAR(100), is_edited BOOLEAN NOT NULL DEFAULT FALSE, edited_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE INDEX idx_conversations_company ON conversations(company_id);
+CREATE INDEX idx_conversations_project ON conversations(project_id);
+CREATE INDEX idx_conversation_members_conversation ON conversation_members(conversation_id);
+CREATE INDEX idx_conversation_members_user ON conversation_members(user_id);
+CREATE INDEX idx_messages_conversation ON messages(conversation_id);
+CREATE INDEX idx_messages_sender ON messages(sender_id);
+CREATE INDEX idx_messages_created_at ON messages(created_at DESC);

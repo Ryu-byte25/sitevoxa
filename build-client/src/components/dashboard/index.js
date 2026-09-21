@@ -1,0 +1,10 @@
+export { default as StatCard } from "./StatCard";
+export { default as StatsGrid } from "./StatsGrid";
+export { default as ProgressChart } from "./ProgressChart";
+export { default as BudgetChart } from "./BudgetChart";
+export { default as RecentProjects } from "./RecentProjects";
+export { default as UpcomingTasks } from "./UpcomingTasks";
+export { default as RecentActivity } from "./RecentActivity";
+export { default as QuickActions } from "./QuickActions";
+export { default as DashboardHeader } from "./DashboardHeader";
+export { default as RightSidebar } from "./RightSidebar";

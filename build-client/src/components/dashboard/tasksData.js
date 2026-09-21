@@ -1,0 +1,38 @@
+export const tasks = [
+  {
+    id: 1,
+    title: "Inspect Foundation",
+    project: "Central Plaza",
+    assignee: "John Smith",
+    priority: "High",
+    dueDate: "Today",
+    completed: false,
+  },
+  {
+    id: 2,
+    title: "Approve Electrical Plan",
+    project: "Skyline Towers",
+    assignee: "Sarah Wilson",
+    priority: "Medium",
+    dueDate: "Tomorrow",
+    completed: false,
+  },
+  {
+    id: 3,
+    title: "Upload Site Photos",
+    project: "Green Estate",
+    assignee: "David Brown",
+    priority: "Low",
+    dueDate: "Aug 8",
+    completed: true,
+  },
+  {
+    id: 4,
+    title: "Concrete Strength Test",
+    project: "Metro Bridge",
+    assignee: "Michael Adams",
+    priority: "High",
+    dueDate: "Aug 9",
+    completed: false,
+  },
+];

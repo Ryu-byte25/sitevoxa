@@ -1,0 +1,38 @@
+export const projects = [
+  {
+    id: 1,
+    name: "Central Plaza",
+    client: "ABC Construction",
+    manager: "John Smith",
+    progress: 82,
+    status: "On Track",
+    deadline: "18 Aug 2026",
+  },
+  {
+    id: 2,
+    name: "Metro Bridge",
+    client: "City Council",
+    manager: "Sarah Wilson",
+    progress: 64,
+    status: "Delayed",
+    deadline: "30 Sep 2026",
+  },
+  {
+    id: 3,
+    name: "Skyline Towers",
+    client: "Prime Estates",
+    manager: "David Brown",
+    progress: 95,
+    status: "Completed",
+    deadline: "08 Aug 2026",
+  },
+  {
+    id: 4,
+    name: "Green Estate",
+    client: "Urban Homes",
+    manager: "Michael Adams",
+    progress: 38,
+    status: "In Progress",
+    deadline: "22 Oct 2026",
+  },
+];
