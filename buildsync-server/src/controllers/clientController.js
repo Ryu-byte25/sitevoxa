@@ -4,7 +4,7 @@ import {
   uploadDocumentToR2,
   generateDocumentSignedUrl,
   deleteDocumentFromR2,
-} from "../services/r2service.js";
+} from "../services/r2Service.js";
 import {
   addNote,
   archiveClient,
