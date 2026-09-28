@@ -261,50 +261,28 @@ function Modal({
   children,
   maxWidth = "max-w-3xl",
 }) {
-  if (!open) {
-    return null;
-  }
+  if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <button
-        type="button"
-        aria-label="Close modal"
-        className="absolute inset-0 bg-black/55 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      <div
-        className={[
-          "relative z-10 flex max-h-[92vh] w-full",
-          "flex-col overflow-hidden rounded-2xl",
-          "border border-border bg-background shadow-2xl",
-          maxWidth,
-        ].join(" ")}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-border p-5 sm:p-6">
-          <div>
-            <h2 className="text-xl font-bold">
-              {title}
-            </h2>
-
-            {description ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {description}
-              </p>
-            ) : null}
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4">
+      <button type="button" aria-label="Close modal" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className={[
+        "relative z-10 flex w-full flex-col overflow-hidden",
+        "border border-border bg-background shadow-2xl",
+        "max-h-[96dvh] rounded-t-[1.75rem]",
+        "sm:max-h-[92vh] sm:rounded-2xl",
+        maxWidth,
+      ].join(" ")}>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-background/95 px-4 py-4 backdrop-blur-xl sm:px-6 sm:py-5">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-bold tracking-tight sm:text-xl">{title}</h2>
+            {description ? <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm">{description}</p> : null}
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-5 w-5" />
+          <button type="button" onClick={onClose} aria-label="Close modal" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-muted/50 text-muted-foreground transition hover:bg-muted hover:text-foreground">
+            <X className="h-4 w-4" />
           </button>
         </div>
-
-        <div className="overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
           {children}
         </div>
       </div>
@@ -1803,9 +1781,9 @@ export default function Procurement() {
       >
         <form
           onSubmit={handleCreateRequest}
-          className="space-y-6"
+          className="space-y-5 sm:space-y-6"
         >
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="space-y-2">
               <span className="text-sm font-medium">
                 Project *
@@ -1825,7 +1803,7 @@ export default function Procurement() {
                     })
                   )
                 }
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               >
                 <option value="">
                   Select project
@@ -1862,7 +1840,7 @@ export default function Procurement() {
                     })
                   )
                 }
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               >
                 {PRIORITIES.map(
                   (priority) => (
@@ -1898,11 +1876,11 @@ export default function Procurement() {
                 )
               }
               placeholder="e.g. Cement for foundation works"
-              className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+              className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
             />
           </label>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="space-y-2">
               <span className="text-sm font-medium">
                 Required date
@@ -1922,7 +1900,7 @@ export default function Procurement() {
                     })
                   )
                 }
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               />
             </label>
           </div>
@@ -1980,8 +1958,8 @@ export default function Procurement() {
                     key={index}
                     className="rounded-xl border border-border bg-muted/20 p-4"
                   >
-                    <div className="grid gap-3 md:grid-cols-12">
-                      <div className="md:col-span-4">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-12">
+                      <div className="col-span-2 md:col-span-4">
                         <input
                           required
                           value={
@@ -2002,7 +1980,7 @@ export default function Procurement() {
                         />
                       </div>
 
-                      <div className="md:col-span-2">
+                      <div className="col-span-1 md:col-span-2">
                         <input
                           required
                           min="0.001"
@@ -2026,7 +2004,7 @@ export default function Procurement() {
                         />
                       </div>
 
-                      <div className="md:col-span-2">
+                      <div className="col-span-1 md:col-span-2">
                         <input
                           value={item.unit}
                           onChange={(
@@ -2044,7 +2022,7 @@ export default function Procurement() {
                         />
                       </div>
 
-                      <div className="md:col-span-3">
+                      <div className="col-span-2 md:col-span-3">
                         <input
                           min="0"
                           step="any"
@@ -2128,7 +2106,7 @@ export default function Procurement() {
             />
           </label>
 
-          <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               disabled={submitting}
@@ -2174,7 +2152,7 @@ export default function Procurement() {
         }
       >
         {selectedRequest ? (
-          <div className="space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             <div className="flex flex-wrap gap-2">
               <StatusBadge
                 status={
@@ -2189,7 +2167,7 @@ export default function Procurement() {
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl bg-muted/40 p-4">
                 <p className="text-xs text-muted-foreground">
                   Project
@@ -2265,7 +2243,7 @@ export default function Procurement() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-5">
+            <div className="flex flex-col gap-2 border-t border-border pt-5 sm:flex-row sm:flex-wrap sm:justify-end">
               {[
                 "draft",
                 "rejected",
@@ -2278,7 +2256,7 @@ export default function Procurement() {
                   onClick={
                     handleSubmitRequest
                   }
-                  className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                  className="min-h-11 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:w-auto"
                 >
                   Submit for approval
                 </button>
@@ -2305,7 +2283,7 @@ export default function Procurement() {
                     onClick={
                       handleApproveRequest
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground sm:w-auto"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     Approve
@@ -2320,7 +2298,7 @@ export default function Procurement() {
                   onClick={
                     openCreatePOModal
                   }
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground sm:w-auto"
                 >
                   <ShoppingCart className="h-4 w-4" />
                   Create purchase order
@@ -2363,7 +2341,7 @@ export default function Procurement() {
                     event.target.value,
                 }))
               }
-              className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+              className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
             >
               <option value="">
                 Select supplier
@@ -2382,7 +2360,7 @@ export default function Procurement() {
             </DropdownSelect>
           </label>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-2">
               <span className="text-sm font-medium">
                 Expected delivery
@@ -2402,7 +2380,7 @@ export default function Procurement() {
                     })
                   )
                 }
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               />
             </label>
 
@@ -2425,7 +2403,7 @@ export default function Procurement() {
                     })
                   )
                 }
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               />
             </label>
           </div>
@@ -2449,7 +2427,7 @@ export default function Procurement() {
             />
           </label>
 
-          <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() =>
@@ -2465,7 +2443,7 @@ export default function Procurement() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+              className="min-h-11 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:w-auto"
             >
               Create purchase order
             </button>
@@ -2490,7 +2468,7 @@ export default function Procurement() {
         }
       >
         {selectedOrder ? (
-          <div className="space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             <div className="flex flex-wrap gap-2">
               <StatusBadge
                 status={
@@ -2552,7 +2530,7 @@ export default function Procurement() {
                   (item) => (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-border p-4"
+                      className="rounded-2xl border border-border bg-muted/20 p-4 sm:p-5"
                     >
                       <div className="flex flex-col justify-between gap-3 sm:flex-row">
                         <div>
@@ -2594,11 +2572,11 @@ export default function Procurement() {
             ].includes(
               selectedOrder.status
             ) ? (
-              <div className="flex justify-end border-t border-border pt-5">
+              <div className="border-t border-border pt-5 sm:flex sm:justify-end">
                 <button
                   type="button"
                   onClick={openReceiveModal}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground sm:w-auto"
                 >
                   <Truck className="h-4 w-4" />
                   Record delivery
@@ -2625,9 +2603,9 @@ export default function Procurement() {
       >
         <form
           onSubmit={handleReceiveOrder}
-          className="space-y-6"
+          className="space-y-5 sm:space-y-6"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-2">
               <span className="text-sm font-medium">
                 Delivery reference
@@ -2647,7 +2625,7 @@ export default function Procurement() {
                   )
                 }
                 placeholder="Delivery note / waybill"
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               />
             </label>
 
@@ -2670,7 +2648,7 @@ export default function Procurement() {
                     })
                   )
                 }
-                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10 sm:text-sm"
               />
             </label>
           </div>
@@ -2687,7 +2665,7 @@ export default function Procurement() {
                     key={
                       item.purchaseOrderItemId
                     }
-                    className="rounded-xl border border-border p-4"
+                    className="rounded-2xl border border-border bg-muted/20 p-4 sm:p-5"
                   >
                     <div className="mb-3">
                       <p className="font-medium">
@@ -2783,7 +2761,7 @@ export default function Procurement() {
             />
           </label>
 
-          <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() =>
