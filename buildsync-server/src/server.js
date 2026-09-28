@@ -28,6 +28,7 @@ import companyRoutes from "./routes/companyRoutes.js";
 import settingsRoutes from "./routes/settingsRoutes.js";
 import erpRoutes from "./routes/erpRoutes.js";
 import procurementRoutes from "./routes/procurementRoutes.js";
+import tenderRoutes from "./routes/tenderRoutes.js";
 import {
   verifyAccessToken,
 } from "./utils/jwt.js";
@@ -371,6 +372,7 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/erp", erpRoutes);
 app.use("/api/procurement", procurementRoutes);
+app.use("/api/tenders", tenderRoutes);
 /*
 |--------------------------------------------------------------------------
 | 404 Handler

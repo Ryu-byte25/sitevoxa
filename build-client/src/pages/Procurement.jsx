@@ -18,8 +18,9 @@ import {
 import { toast } from "sonner";
 
 import api from "@/services/api";
-
+import DropdownSelect from "@/components/ui/DropdownSelect";
 import {
+
   approvePurchaseRequest,
   createPurchaseOrderFromRequest,
   createPurchaseRequest,
@@ -1810,7 +1811,7 @@ export default function Procurement() {
                 Project *
               </span>
 
-              <select
+              <DropdownSelect
                 required
                 value={
                   requestForm.projectId
@@ -1840,7 +1841,7 @@ export default function Procurement() {
                     </option>
                   )
                 )}
-              </select>
+              </DropdownSelect>
             </label>
 
             <label className="space-y-2">
@@ -1848,7 +1849,7 @@ export default function Procurement() {
                 Priority
               </span>
 
-              <select
+              <DropdownSelect
                 value={
                   requestForm.priority
                 }
@@ -1875,7 +1876,7 @@ export default function Procurement() {
                     </option>
                   )
                 )}
-              </select>
+              </DropdownSelect>
             </label>
           </div>
 
@@ -2352,7 +2353,7 @@ export default function Procurement() {
               Supplier *
             </span>
 
-            <select
+            <DropdownSelect
               required
               value={poForm.supplierId}
               onChange={(event) =>
@@ -2378,7 +2379,7 @@ export default function Procurement() {
                   </option>
                 )
               )}
-            </select>
+            </DropdownSelect>
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -11,6 +11,7 @@ import {
   FileText,
   FolderKanban,
   Hammer,
+   Handshake,
   LayoutDashboard,
   Loader2,
   MessageSquare,
@@ -205,6 +206,12 @@ const links = [
   name: "Procurement",
   icon: ShoppingCart,
   path: "/procurement",
+  roles: ["owner", "admin", "project_manager", "site_engineer"],
+},
+{
+  name: "CRM & Tenders",
+  icon: Handshake,
+  path: "/tenders",
   roles: ["owner", "admin", "project_manager", "site_engineer"],
 },
   {
