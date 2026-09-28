@@ -23,6 +23,7 @@ import Reports from "@/pages/Reports";
 import Calendar from "@/pages/Calendar";
 import Settings from "@/pages/Settings";
 import ERP from "@/pages/ERP";
+import Procurement from "../pages/Procurement.jsx";
 
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
@@ -93,6 +94,10 @@ export default function AppRoutes() {
                path="notifications"
               element={<Notifications />}
             />
+            <Route
+  path="procurement"
+  element={<Procurement />}
+/>
 
             {/* =================================================
                 PROJECTS

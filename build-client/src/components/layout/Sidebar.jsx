@@ -17,6 +17,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ShoppingCart,
   Settings,
   CloudDownload,
   CloudSun,
@@ -200,6 +201,12 @@ const links = [
     path: "/erp",
     roles: ["owner", "admin", "project_manager", "site_engineer"],
   },
+  {
+  name: "Procurement",
+  icon: ShoppingCart,
+  path: "/procurement",
+  roles: ["owner", "admin", "project_manager", "site_engineer"],
+},
   {
     name: "Settings",
     icon: Settings,
