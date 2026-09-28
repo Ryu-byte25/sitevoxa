@@ -1,10 +1,13 @@
-
 import {
   createProject,
   getCompanyProjects,
   getProjectById,
   updateProject,
   deleteProject,
+  getProjectProgressData,
+  recordProjectProgressUpdate,
+  createProjectMilestoneRecord,
+  updateProjectMilestoneStatusRecord,
 } from "../services/projectService.js";
 
 import { notify } from "../utils/notificationHelper.js";
@@ -15,25 +18,37 @@ import { notify } from "../utils/notificationHelper.js";
 |--------------------------------------------------------------------------
 */
 
-function getCompanyId(req) {
-  return req.user?.companyId;
-}
-
-function getUserId(req) {
-  return req.user?.userId || req.user?.id;
-}
-
 function normalizeString(value) {
-  if (value === undefined || value === null) {
+  if (
+    value === undefined ||
+    value === null
+  ) {
     return null;
   }
 
-  const normalized = String(value).trim();
+  const normalized =
+    String(value).trim();
 
   return normalized || null;
 }
 
-function normalizeNumber(value) {
+function getCompanyId(req) {
+  return (
+    req.user?.companyId ||
+    req.user?.company_id ||
+    null
+  );
+}
+
+function getUserId(req) {
+  return (
+    req.user?.userId ||
+    req.user?.id ||
+    null
+  );
+}
+
+function parseOptionalNumber(value) {
   if (
     value === undefined ||
     value === null ||
@@ -49,27 +64,6 @@ function normalizeNumber(value) {
     : null;
 }
 
-function normalizeProgress(value) {
-  if (
-    value === undefined ||
-    value === null ||
-    value === ""
-  ) {
-    return 0;
-  }
-
-  const number = Number(value);
-
-  if (!Number.isFinite(number)) {
-    return 0;
-  }
-
-  return Math.max(
-    0,
-    Math.min(100, number)
-  );
-}
-
 /*
 |--------------------------------------------------------------------------
 | CREATE PROJECT
@@ -78,8 +72,11 @@ function normalizeProgress(value) {
 
 export async function create(req, res) {
   try {
-    const companyId = getCompanyId(req);
-    const userId = getUserId(req);
+    const companyId =
+      getCompanyId(req);
+
+    const userId =
+      getUserId(req);
 
     if (!companyId) {
       return res.status(401).json({
@@ -100,18 +97,26 @@ export async function create(req, res) {
     const {
       name,
       projectCode,
+      project_code,
       description,
       location,
       status,
       budget,
       progress,
       startDate,
+      start_date,
       expectedEndDate,
+      expected_end_date,
       managerId,
+      manager_id,
       managerName,
+      manager_name,
       clientId,
+      client_id,
       clientName,
+      client_name,
       clientRecordId,
+      client_record_id,
     } = req.body;
 
     const normalizedName =
@@ -133,59 +138,49 @@ export async function create(req, res) {
         name: normalizedName,
 
         projectCode:
-          normalizeString(projectCode),
+          projectCode ??
+          project_code,
 
-        description:
-          normalizeString(description),
-
-        location:
-          normalizeString(location),
-
-        status:
-          normalizeString(status) ||
-          "planning",
+        description,
+        location,
+        status,
 
         budget:
-          normalizeNumber(budget),
-
-        progress:
-          normalizeProgress(progress),
-
-        startDate:
-          normalizeString(startDate),
-
-        expectedEndDate:
-          normalizeString(
-            expectedEndDate
+          parseOptionalNumber(
+            budget
           ),
 
+        progress:
+          progress ?? 0,
+
+        startDate:
+          startDate ??
+          start_date,
+
+        expectedEndDate:
+          expectedEndDate ??
+          expected_end_date,
+
         managerId:
-          normalizeString(managerId),
+          managerId ??
+          manager_id,
 
         managerName:
-          normalizeString(managerName),
+          managerName ??
+          manager_name,
 
         clientId:
-          normalizeString(clientId),
+          clientId ??
+          client_id,
 
         clientName:
-          normalizeString(clientName),
+          clientName ??
+          client_name,
 
         clientRecordId:
-          normalizeString(clientRecordId),
+          clientRecordId ??
+          client_record_id,
       });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Notification
-    |--------------------------------------------------------------------------
-    |
-    | Notify the user who created the project.
-    |
-    | We will later expand this to notify project
-    | managers, members, clients, etc.
-    |
-    */
 
     await notify({
       companyId,
@@ -199,12 +194,14 @@ export async function create(req, res) {
         "Project created",
 
       message:
-        `"${project.name}" was created successfully.`,
+        `"${project.name}" was created.`,
 
       metadata: {
         action: "created",
-        projectId: project.id,
-        projectName: project.name,
+        projectId:
+          project.id,
+        projectName:
+          project.name,
       },
     });
 
@@ -220,14 +217,6 @@ export async function create(req, res) {
       error
     );
 
-    if (error.code === "23505") {
-      return res.status(409).json({
-        success: false,
-        message:
-          "A project with this project code already exists.",
-      });
-    }
-
     return res.status(500).json({
       success: false,
       message:
@@ -238,7 +227,7 @@ export async function create(req, res) {
 
 /*
 |--------------------------------------------------------------------------
-| LIST COMPANY PROJECTS
+| LIST PROJECTS
 |--------------------------------------------------------------------------
 */
 
@@ -273,23 +262,27 @@ export async function list(req, res) {
     return res.status(500).json({
       success: false,
       message:
-        "Unable to retrieve projects.",
+        "Unable to load projects.",
     });
   }
 }
 
 /*
 |--------------------------------------------------------------------------
-| GET SINGLE PROJECT
+| GET ONE PROJECT
 |--------------------------------------------------------------------------
 */
 
-export async function getOne(req, res) {
+export async function getOne(
+  req,
+  res
+) {
   try {
     const companyId =
       getCompanyId(req);
 
-    const { id } = req.params;
+    const { id } =
+      req.params;
 
     if (!companyId) {
       return res.status(401).json({
@@ -334,7 +327,7 @@ export async function getOne(req, res) {
     return res.status(500).json({
       success: false,
       message:
-        "Unable to retrieve project.",
+        "Unable to load project.",
     });
   }
 }
@@ -345,7 +338,10 @@ export async function getOne(req, res) {
 |--------------------------------------------------------------------------
 */
 
-export async function update(req, res) {
+export async function update(
+  req,
+  res
+) {
   try {
     const companyId =
       getCompanyId(req);
@@ -353,7 +349,8 @@ export async function update(req, res) {
     const userId =
       getUserId(req);
 
-    const { id } = req.params;
+    const { id } =
+      req.params;
 
     if (!companyId) {
       return res.status(401).json({
@@ -378,12 +375,6 @@ export async function update(req, res) {
           "Project ID is required.",
       });
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Make sure the project exists before updating
-    |--------------------------------------------------------------------------
-    */
 
     const existingProject =
       await getProjectById(
@@ -402,31 +393,29 @@ export async function update(req, res) {
     const {
       name,
       projectCode,
+      project_code,
       description,
       location,
       status,
       budget,
       progress,
       startDate,
+      start_date,
       expectedEndDate,
+      expected_end_date,
       actualEndDate,
+      actual_end_date,
       managerId,
+      manager_id,
       managerName,
+      manager_name,
       clientId,
+      client_id,
       clientName,
+      client_name,
       clientRecordId,
+      client_record_id,
     } = req.body;
-
-    if (
-      name !== undefined &&
-      !normalizeString(name)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Project name cannot be empty.",
-      });
-    }
 
     const project =
       await updateProject({
@@ -434,103 +423,60 @@ export async function update(req, res) {
         companyId,
 
         name:
-          name !== undefined
-            ? normalizeString(name)
-            : undefined,
+          name === undefined
+            ? undefined
+            : normalizeString(
+                name
+              ),
 
         projectCode:
-          projectCode !== undefined
-            ? normalizeString(
-                projectCode
-              )
-            : undefined,
+          projectCode ??
+          project_code,
 
-        description:
-          description !== undefined
-            ? normalizeString(
-                description
-              )
-            : undefined,
-
-        location:
-          location !== undefined
-            ? normalizeString(
-                location
-              )
-            : undefined,
-
-        status:
-          status !== undefined
-            ? normalizeString(status)
-            : undefined,
+        description,
+        location,
+        status,
 
         budget:
-          budget !== undefined
-            ? normalizeNumber(budget)
-            : undefined,
+          budget === undefined
+            ? undefined
+            : parseOptionalNumber(
+                budget
+              ),
 
-        progress:
-          progress !== undefined
-            ? normalizeProgress(
-                progress
-              )
-            : undefined,
+        progress,
 
         startDate:
-          startDate !== undefined
-            ? normalizeString(
-                startDate
-              )
-            : undefined,
+          startDate ??
+          start_date,
 
         expectedEndDate:
-          expectedEndDate !== undefined
-            ? normalizeString(
-                expectedEndDate
-              )
-            : undefined,
+          expectedEndDate ??
+          expected_end_date,
 
         actualEndDate:
-          actualEndDate !== undefined
-            ? normalizeString(
-                actualEndDate
-              )
-            : undefined,
+          actualEndDate ??
+          actual_end_date,
 
         managerId:
-          managerId !== undefined
-            ? normalizeString(
-                managerId
-              )
-            : undefined,
+          managerId ??
+          manager_id,
 
         managerName:
-          managerName !== undefined
-            ? normalizeString(
-                managerName
-              )
-            : undefined,
+          managerName ??
+          manager_name,
 
         clientId:
-          clientId !== undefined
-            ? normalizeString(
-                clientId
-              )
-            : undefined,
+          clientId ??
+          client_id,
 
         clientName:
-          clientName !== undefined
-            ? normalizeString(
-                clientName
-              )
-            : undefined,
+          clientName ??
+          client_name,
 
         clientRecordId:
-          clientRecordId !== undefined
-            ? normalizeString(
-                clientRecordId
-              )
-            : undefined,
+          clientRecordId ??
+          client_record_id,
       });
 
     if (!project) {
@@ -541,16 +487,10 @@ export async function update(req, res) {
       });
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Notification
-    |--------------------------------------------------------------------------
-    */
-
     await notify({
       companyId,
       recipientId: userId,
-      projectId: project.id,
+      projectId: id,
 
       notificationType:
         "project_update",
@@ -563,8 +503,10 @@ export async function update(req, res) {
 
       metadata: {
         action: "updated",
-        projectId: project.id,
-        projectName: project.name,
+        projectId:
+          project.id,
+        projectName:
+          project.name,
       },
     });
 
@@ -580,14 +522,6 @@ export async function update(req, res) {
       error
     );
 
-    if (error.code === "23505") {
-      return res.status(409).json({
-        success: false,
-        message:
-          "A project with this project code already exists.",
-      });
-    }
-
     return res.status(500).json({
       success: false,
       message:
@@ -602,7 +536,10 @@ export async function update(req, res) {
 |--------------------------------------------------------------------------
 */
 
-export async function remove(req, res) {
+export async function remove(
+  req,
+  res
+) {
   try {
     const companyId =
       getCompanyId(req);
@@ -610,7 +547,8 @@ export async function remove(req, res) {
     const userId =
       getUserId(req);
 
-    const { id } = req.params;
+    const { id } =
+      req.params;
 
     if (!companyId) {
       return res.status(401).json({
@@ -635,16 +573,6 @@ export async function remove(req, res) {
           "Project ID is required.",
       });
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Get project before deleting it
-    |--------------------------------------------------------------------------
-    |
-    | We need the project name for the notification because
-    | the database row will no longer exist after deletion.
-    |
-    */
 
     const existingProject =
       await getProjectById(
@@ -679,9 +607,8 @@ export async function remove(req, res) {
     | Notification
     |--------------------------------------------------------------------------
     |
-    | The project has been deleted, so we intentionally
-    | do not send projectId here if the foreign key uses
-    | ON DELETE CASCADE.
+    | The project is already deleted here, so no projectId is supplied as the
+    | notification's foreign-key project reference.
     |
     */
 
@@ -700,8 +627,10 @@ export async function remove(req, res) {
 
       metadata: {
         action: "deleted",
-        projectId: project.id,
-        projectName: project.name,
+        projectId:
+          project.id,
+        projectName:
+          project.name,
       },
     });
 
@@ -722,5 +651,508 @@ export async function remove(req, res) {
       message:
         "Unable to delete project.",
     });
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| GET PROJECT PROGRESS
+|--------------------------------------------------------------------------
+*/
+
+export async function getProgress(
+  req,
+  res
+) {
+  try {
+    const companyId =
+      getCompanyId(req);
+
+    const { id } =
+      req.params;
+
+    if (!companyId) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "Company information is missing.",
+      });
+    }
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Project ID is required.",
+      });
+    }
+
+    const data =
+      await getProjectProgressData(
+        id,
+        companyId
+      );
+
+    if (!data) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Project not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error(
+      "Get project progress error:",
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to load project progress.",
+    });
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| RECORD PROJECT PROGRESS
+|--------------------------------------------------------------------------
+*/
+
+export async function recordProgress(
+  req,
+  res
+) {
+  try {
+    const companyId =
+      getCompanyId(req);
+
+    const userId =
+      getUserId(req);
+
+    const { id } =
+      req.params;
+
+    if (!companyId) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "Company information is missing.",
+      });
+    }
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "User information is missing.",
+      });
+    }
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Project ID is required.",
+      });
+    }
+
+    const {
+      actualProgress,
+      plannedProgress,
+      note,
+    } = req.body;
+
+    if (
+      actualProgress === undefined ||
+      actualProgress === null ||
+      actualProgress === ""
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Actual progress is required.",
+      });
+    }
+
+    const data =
+      await recordProjectProgressUpdate({
+        projectId: id,
+        companyId,
+        userId,
+        actualProgress,
+        plannedProgress,
+        note,
+      });
+
+    if (!data) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Project not found.",
+      });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification
+    |--------------------------------------------------------------------------
+    */
+
+    await notify({
+      companyId,
+      recipientId: userId,
+      projectId: id,
+
+      notificationType:
+        "project_update",
+
+      title:
+        "Project progress updated",
+
+      message:
+        `"${data.project.name}" progress is now ${data.project.progress}%.`,
+
+      metadata: {
+        action:
+          "progress_updated",
+
+        projectId: id,
+
+        projectName:
+          data.project.name,
+
+        progress:
+          data.project.progress,
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message:
+        "Project progress updated.",
+      data,
+    });
+  } catch (error) {
+    console.error(
+      "Record project progress error:",
+      error
+    );
+
+    const validationError =
+      error.message ===
+        "Actual progress must be between 0 and 100." ||
+      error.message ===
+        "Planned progress must be between 0 and 100.";
+
+    return res
+      .status(
+        validationError
+          ? 400
+          : 500
+      )
+      .json({
+        success: false,
+
+        message:
+          validationError
+            ? error.message
+            : "Unable to record project progress.",
+      });
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| CREATE PROJECT MILESTONE
+|--------------------------------------------------------------------------
+*/
+
+export async function createMilestone(
+  req,
+  res
+) {
+  try {
+    const companyId =
+      getCompanyId(req);
+
+    const userId =
+      getUserId(req);
+
+    const { id } =
+      req.params;
+
+    if (!companyId) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "Company information is missing.",
+      });
+    }
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "User information is missing.",
+      });
+    }
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Project ID is required.",
+      });
+    }
+
+    const {
+      title,
+      description,
+      targetDate,
+      weight,
+    } = req.body;
+
+    if (!normalizeString(title)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Milestone title is required.",
+      });
+    }
+
+    const milestone =
+      await createProjectMilestoneRecord({
+        projectId: id,
+        companyId,
+        userId,
+        title,
+        description,
+        targetDate,
+        weight,
+      });
+
+    if (!milestone) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Project not found.",
+      });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification
+    |--------------------------------------------------------------------------
+    */
+
+    await notify({
+      companyId,
+      recipientId: userId,
+      projectId: id,
+
+      notificationType:
+        "project_update",
+
+      title:
+        "Project milestone created",
+
+      message:
+        `"${milestone.title}" was added to the project.`,
+
+      metadata: {
+        action:
+          "milestone_created",
+
+        projectId: id,
+
+        milestoneId:
+          milestone.id,
+
+        milestoneTitle:
+          milestone.title,
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message:
+        "Milestone created.",
+      data: milestone,
+    });
+  } catch (error) {
+    console.error(
+      "Create project milestone error:",
+      error
+    );
+
+    const validationError =
+      error.message ===
+        "Milestone title is required." ||
+      error.message ===
+        "Milestone weight must be between 0 and 100.";
+
+    return res
+      .status(
+        validationError
+          ? 400
+          : 500
+      )
+      .json({
+        success: false,
+
+        message:
+          validationError
+            ? error.message
+            : "Unable to create milestone.",
+      });
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| UPDATE PROJECT MILESTONE STATUS
+|--------------------------------------------------------------------------
+*/
+
+export async function changeMilestoneStatus(
+  req,
+  res
+) {
+  try {
+    const companyId =
+      getCompanyId(req);
+
+    const userId =
+      getUserId(req);
+
+    const {
+      id,
+      milestoneId,
+    } = req.params;
+
+    const { status } =
+      req.body;
+
+    if (!companyId) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "Company information is missing.",
+      });
+    }
+
+    if (
+      !id ||
+      !milestoneId
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Project and milestone IDs are required.",
+      });
+    }
+
+    if (!status) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Milestone status is required.",
+      });
+    }
+
+    const milestone =
+      await updateProjectMilestoneStatusRecord({
+        projectId: id,
+        milestoneId,
+        companyId,
+        status,
+      });
+
+    if (!milestone) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Milestone not found.",
+      });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notification
+    |--------------------------------------------------------------------------
+    */
+
+    if (userId) {
+      await notify({
+        companyId,
+        recipientId: userId,
+        projectId: id,
+
+        notificationType:
+          "project_update",
+
+        title:
+          "Milestone updated",
+
+        message:
+          `"${milestone.title}" is now ${String(
+            milestone.status
+          ).replaceAll("_", " ")}.`,
+
+        metadata: {
+          action:
+            "milestone_status_updated",
+
+          projectId: id,
+
+          milestoneId:
+            milestone.id,
+
+          milestoneTitle:
+            milestone.title,
+
+          status:
+            milestone.status,
+        },
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Milestone updated.",
+      data: milestone,
+    });
+  } catch (error) {
+    console.error(
+      "Update project milestone error:",
+      error
+    );
+
+    const validationError =
+      error.message ===
+      "Invalid milestone status.";
+
+    return res
+      .status(
+        validationError
+          ? 400
+          : 500
+      )
+      .json({
+        success: false,
+
+        message:
+          validationError
+            ? error.message
+            : "Unable to update milestone.",
+      });
   }
 }

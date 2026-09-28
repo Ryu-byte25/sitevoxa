@@ -6,6 +6,7 @@ import {
   FileText,
   FolderKanban,
   Info,
+  RefreshCw,
   Trash2,
   UserPlus,
   Users,
@@ -13,11 +14,20 @@ import {
   X,
 } from "lucide-react";
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  useMemo,
+  useState,
+} from "react";
 
 import {
   useNotifications,
 } from "@/store/notificationStore";
+
+/*
+|--------------------------------------------------------------------------
+| FORMAT DATE
+|--------------------------------------------------------------------------
+*/
 
 function formatDate(value) {
   if (!value) {
@@ -30,12 +40,21 @@ function formatDate(value) {
     return "—";
   }
 
-  return date.toLocaleDateString("en-NG", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return date.toLocaleDateString(
+    "en-NG",
+    {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }
+  );
 }
+
+/*
+|--------------------------------------------------------------------------
+| FORMAT TIME
+|--------------------------------------------------------------------------
+*/
 
 function formatTime(value) {
   if (!value) {
@@ -48,11 +67,20 @@ function formatTime(value) {
     return "";
   }
 
-  return date.toLocaleTimeString("en-NG", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return date.toLocaleTimeString(
+    "en-NG",
+    {
+      hour: "numeric",
+      minute: "2-digit",
+    }
+  );
 }
+
+/*
+|--------------------------------------------------------------------------
+| NOTIFICATION ICON
+|--------------------------------------------------------------------------
+*/
 
 function getNotificationIcon(type) {
   switch (type) {
@@ -86,6 +114,12 @@ function getNotificationIcon(type) {
       return Info;
   }
 }
+
+/*
+|--------------------------------------------------------------------------
+| NOTIFICATION ICON STYLE
+|--------------------------------------------------------------------------
+*/
 
 function getNotificationIconStyle(type) {
   switch (type) {
@@ -126,35 +160,78 @@ function getNotificationIconStyle(type) {
   }
 }
 
+/*
+|--------------------------------------------------------------------------
+| NOTIFICATION TYPE LABEL
+|--------------------------------------------------------------------------
+*/
+
 function getNotificationTypeLabel(type) {
   const labels = {
-    task_assigned: "Task Assigned",
-    task_updated: "Task Updated",
-    task_completed: "Task Completed",
-    task_overdue: "Task Overdue",
-    document_uploaded: "Document Uploaded",
-    expense_created: "Expense Created",
-    expense_updated: "Expense Updated",
-    calendar_event: "Calendar Event",
-    project_update: "Project Update",
-    member_added: "Member Added",
-    member_removed: "Member Removed",
-    budget_warning: "Budget Warning",
-    report_generated: "Report Generated",
-    system: "System",
+    task_assigned:
+      "Task Assigned",
+
+    task_updated:
+      "Task Updated",
+
+    task_completed:
+      "Task Completed",
+
+    task_overdue:
+      "Task Overdue",
+
+    document_uploaded:
+      "Document Uploaded",
+
+    expense_created:
+      "Expense Created",
+
+    expense_updated:
+      "Expense Updated",
+
+    calendar_event:
+      "Calendar Event",
+
+    project_update:
+      "Project Update",
+
+    member_added:
+      "Member Added",
+
+    member_removed:
+      "Member Removed",
+
+    budget_warning:
+      "Budget Warning",
+
+    report_generated:
+      "Report Generated",
+
+    system:
+      "System",
   };
 
-  return labels[type] || "Notification";
+  return (
+    labels[type] ||
+    "Notification"
+  );
 }
+
+/*
+|--------------------------------------------------------------------------
+| NOTIFICATION CARD
+|--------------------------------------------------------------------------
+*/
 
 function NotificationCard({
   notification,
   onRead,
   onDelete,
 }) {
-  const Icon = getNotificationIcon(
-    notification.notification_type
-  );
+  const Icon =
+    getNotificationIcon(
+      notification.notification_type
+    );
 
   const iconStyle =
     getNotificationIconStyle(
@@ -239,14 +316,16 @@ function NotificationCard({
           {/* PROJECT */}
 
           {notification.project_name && (
-            <div className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
+            <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
               <FolderKanban
                 size={14}
-                className="text-slate-400"
+                className="shrink-0 text-slate-400"
               />
 
-              <span className="text-xs font-semibold text-slate-600">
-                {notification.project_name}
+              <span className="truncate text-xs font-semibold text-slate-600">
+                {
+                  notification.project_name
+                }
               </span>
 
               {notification.project_code && (
@@ -255,8 +334,10 @@ function NotificationCard({
                     •
                   </span>
 
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {notification.project_code}
+                  <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                    {
+                      notification.project_code
+                    }
                   </span>
                 </>
               )}
@@ -270,7 +351,9 @@ function NotificationCard({
               <button
                 type="button"
                 onClick={() =>
-                  onRead(notification.id)
+                  onRead(
+                    notification.id
+                  )
                 }
                 className="inline-flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 transition hover:bg-green-100"
               >
@@ -283,7 +366,9 @@ function NotificationCard({
             <button
               type="button"
               onClick={() =>
-                onDelete(notification.id)
+                onDelete(
+                  notification.id
+                )
               }
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
@@ -298,28 +383,43 @@ function NotificationCard({
   );
 }
 
+/*
+|--------------------------------------------------------------------------
+| NOTIFICATIONS PAGE
+|--------------------------------------------------------------------------
+*/
+
 export default function Notifications() {
   const {
     notifications,
     unreadCount,
+
     loading,
+    refreshing,
     error,
-    fetchNotifications,
+
+    refreshNotifications,
+
     markAsRead,
     markAllAsRead,
+
     removeNotification,
   } = useNotifications();
 
   const [filter, setFilter] =
     useState("all");
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+  /*
+  |--------------------------------------------------------------------------
+  | FILTER NOTIFICATIONS
+  |--------------------------------------------------------------------------
+  */
 
   const filteredNotifications =
     useMemo(() => {
-      if (filter === "unread") {
+      if (
+        filter === "unread"
+      ) {
         return notifications.filter(
           (notification) =>
             !notification.is_read
@@ -327,13 +427,24 @@ export default function Notifications() {
       }
 
       return notifications;
-    }, [notifications, filter]);
+    }, [
+      notifications,
+      filter,
+    ]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | MARK ONE AS READ
+  |--------------------------------------------------------------------------
+  */
 
   async function handleMarkAsRead(
     notificationId
   ) {
     try {
-      await markAsRead(notificationId);
+      await markAsRead(
+        notificationId
+      );
     } catch (err) {
       console.error(
         "Failed to mark notification as read:",
@@ -341,6 +452,12 @@ export default function Notifications() {
       );
     }
   }
+
+  /*
+  |--------------------------------------------------------------------------
+  | MARK ALL AS READ
+  |--------------------------------------------------------------------------
+  */
 
   async function handleMarkAllAsRead() {
     if (unreadCount === 0) {
@@ -357,6 +474,12 @@ export default function Notifications() {
     }
   }
 
+  /*
+  |--------------------------------------------------------------------------
+  | DELETE NOTIFICATION
+  |--------------------------------------------------------------------------
+  */
+
   async function handleDelete(
     notificationId
   ) {
@@ -367,6 +490,27 @@ export default function Notifications() {
     } catch (err) {
       console.error(
         "Failed to delete notification:",
+        err
+      );
+    }
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | REFRESH
+  |--------------------------------------------------------------------------
+  */
+
+  async function handleRefresh() {
+    if (refreshing) {
+      return;
+    }
+
+    try {
+      await refreshNotifications();
+    } catch (err) {
+      console.error(
+        "Failed to refresh notifications:",
         err
       );
     }
@@ -397,17 +541,50 @@ export default function Notifications() {
             </div>
           </div>
 
-          {unreadCount > 0 && (
+          {/* HEADER ACTIONS */}
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleMarkAllAsRead}
-              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
+              onClick={
+                handleRefresh
+              }
+              disabled={
+                loading ||
+                refreshing
+              }
+              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <CheckCheck size={17} />
+              <RefreshCw
+                size={16}
+                className={
+                  refreshing
+                    ? "animate-spin"
+                    : ""
+                }
+              />
 
-              Mark all as read
+              {refreshing
+                ? "Refreshing..."
+                : "Refresh"}
             </button>
-          )}
+
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={
+                  handleMarkAllAsRead
+                }
+                className="inline-flex items-center gap-2 rounded-2xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
+              >
+                <CheckCheck
+                  size={17}
+                />
+
+                Mark all as read
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -420,7 +597,9 @@ export default function Notifications() {
           </p>
 
           <p className="mt-2 text-2xl font-bold text-slate-900">
-            {notifications.length}
+            {
+              notifications.length
+            }
           </p>
         </div>
 
@@ -441,7 +620,9 @@ export default function Notifications() {
         <div className="flex w-fit items-center rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
           <button
             type="button"
-            onClick={() => setFilter("all")}
+            onClick={() =>
+              setFilter("all")
+            }
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               filter === "all"
                 ? "bg-slate-900 text-white"
@@ -466,10 +647,16 @@ export default function Notifications() {
           </button>
         </div>
 
-        {filter === "unread" && (
+        {filter ===
+          "unread" && (
           <span className="text-xs font-medium text-slate-400">
-            Showing {filteredNotifications.length} unread notification
-            {filteredNotifications.length === 1
+            Showing{" "}
+            {
+              filteredNotifications.length
+            }{" "}
+            unread notification
+            {filteredNotifications.length ===
+            1
               ? ""
               : "s"}
           </span>
@@ -485,14 +672,37 @@ export default function Notifications() {
             className="mt-0.5 shrink-0"
           />
 
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="font-semibold">
-              Unable to load notifications
+              Unable to load
+              notifications
             </p>
 
             <p className="mt-1">
               {error}
             </p>
+
+            <button
+              type="button"
+              onClick={
+                handleRefresh
+              }
+              disabled={
+                refreshing
+              }
+              className="mt-3 inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+            >
+              <RefreshCw
+                size={14}
+                className={
+                  refreshing
+                    ? "animate-spin"
+                    : ""
+                }
+              />
+
+              Try again
+            </button>
           </div>
         </div>
       )}
@@ -508,7 +718,8 @@ export default function Notifications() {
           </p>
 
           <p className="mt-1 text-sm text-slate-500">
-            Retrieving your latest SiteVoxa activity.
+            Retrieving your latest
+            SiteVoxa activity.
           </p>
         </div>
       )}
@@ -516,7 +727,9 @@ export default function Notifications() {
       {/* EMPTY */}
 
       {!loading &&
-        filteredNotifications.length === 0 && (
+        !error &&
+        filteredNotifications.length ===
+          0 && (
           <div className="rounded-3xl border border-slate-200 bg-white px-6 py-20 text-center shadow-sm">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50">
               <Bell
@@ -526,13 +739,15 @@ export default function Notifications() {
             </div>
 
             <h2 className="mt-5 font-bold text-slate-800">
-              {filter === "unread"
+              {filter ===
+              "unread"
                 ? "You're all caught up"
                 : "No notifications yet"}
             </h2>
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-              {filter === "unread"
+              {filter ===
+              "unread"
                 ? "You have no unread notifications right now."
                 : "Notifications about tasks, projects, documents and other activity will appear here."}
             </p>
@@ -542,13 +757,18 @@ export default function Notifications() {
       {/* NOTIFICATIONS */}
 
       {!loading &&
-        filteredNotifications.length > 0 && (
+        filteredNotifications.length >
+          0 && (
           <section className="space-y-4">
             {filteredNotifications.map(
               (notification) => (
                 <NotificationCard
-                  key={notification.id}
-                  notification={notification}
+                  key={
+                    notification.id
+                  }
+                  notification={
+                    notification
+                  }
                   onRead={
                     handleMarkAsRead
                   }

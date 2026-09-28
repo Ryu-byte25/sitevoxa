@@ -1,4 +1,5 @@
 import {
+  Bell,
   BarChart3,
   Building2,
   CalendarDays,
@@ -44,6 +45,19 @@ const links = [
       "client",
     ],
   },
+  {
+  name: "Notifications",
+  icon: Bell,
+  path: "/notifications",
+  roles: [
+    "owner",
+    "admin",
+    "project_manager",
+    "site_engineer",
+    "worker",
+    "client",
+  ],
+},
   {
     name: "Projects",
     icon: FolderKanban,

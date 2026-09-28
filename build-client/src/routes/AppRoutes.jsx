@@ -9,7 +9,9 @@ import AppLayout from "@/components/layout/AppLayout";
 
 import Dashboard from "@/pages/Dashboard";
 import Projects from "@/pages/Projects";
+import Notifications from "@/pages/Notifications";
 import ProjectDetails from "@/pages/ProjectDetails";
+import ProjectProgress from "@/pages/ProjectProgress";
 import Tasks from "@/pages/Tasks";
 import Workers from "@/pages/Workers";
 import Clients from "@/pages/Clients";
@@ -87,6 +89,10 @@ export default function AppRoutes() {
               index
               element={<Dashboard />}
             />
+            <Route
+               path="notifications"
+              element={<Notifications />}
+            />
 
             {/* =================================================
                 PROJECTS
@@ -100,6 +106,10 @@ export default function AppRoutes() {
             <Route
               path="projects/:projectId"
               element={<ProjectDetails />}
+            />
+            <Route
+               path="projects/:projectId/progress"
+               element={<ProjectProgress />}
             />
 
             {/* =================================================

@@ -23,7 +23,6 @@ const PROJECT_SELECT = `
     p.client_name,
     p.client_record_id,
 
-
     p.created_by,
     p.created_at,
     p.updated_at,
@@ -51,6 +50,12 @@ const PROJECT_SELECT = `
     ON creator.id = p.created_by
 `;
 
+/*
+|--------------------------------------------------------------------------
+| CREATE PROJECT
+|--------------------------------------------------------------------------
+*/
+
 export async function createProject({
   companyId,
   userId,
@@ -69,15 +74,21 @@ export async function createProject({
   clientName,
   clientRecordId,
 }) {
-   const safeProgress = Math.max(
+  const safeProgress = Math.max(
     0,
-    Math.min(100, Number(progress) || 0)
+    Math.min(
+      100,
+      Number(progress) || 0
+    )
   );
 
-  console.log("CREATE PROJECT PROGRESS:", {
-    progress,
-    safeProgress,
-  });
+  console.log(
+    "CREATE PROJECT PROGRESS:",
+    {
+      progress,
+      safeProgress,
+    }
+  );
 
   const result = await pool.query(
     `
@@ -132,7 +143,15 @@ export async function createProject({
   );
 }
 
-export async function getCompanyProjects(companyId) {
+/*
+|--------------------------------------------------------------------------
+| GET COMPANY PROJECTS
+|--------------------------------------------------------------------------
+*/
+
+export async function getCompanyProjects(
+  companyId
+) {
   const result = await pool.query(
     `
     ${PROJECT_SELECT}
@@ -146,6 +165,12 @@ export async function getCompanyProjects(companyId) {
 
   return result.rows;
 }
+
+/*
+|--------------------------------------------------------------------------
+| GET PROJECT BY ID
+|--------------------------------------------------------------------------
+*/
 
 export async function getProjectById(
   projectId,
@@ -165,6 +190,12 @@ export async function getProjectById(
 
   return result.rows[0] || null;
 }
+
+/*
+|--------------------------------------------------------------------------
+| UPDATE PROJECT
+|--------------------------------------------------------------------------
+*/
 
 export async function updateProject({
   projectId,
@@ -186,16 +217,21 @@ export async function updateProject({
   clientRecordId,
 }) {
   const safeProgress =
-    progress === undefined || progress === null
+    progress === undefined ||
+    progress === null
       ? null
       : Math.max(
           0,
-          Math.min(100, Number(progress) || 0)
+          Math.min(
+            100,
+            Number(progress) || 0
+          )
         );
 
   const result = await pool.query(
     `
     UPDATE projects
+
     SET
       name = COALESCE($1, name),
       project_code = COALESCE($2, project_code),
@@ -205,16 +241,45 @@ export async function updateProject({
       budget = COALESCE($6, budget),
       progress = COALESCE($7, progress),
 
-      start_date = COALESCE($8, start_date),
-      expected_end_date = COALESCE($9, expected_end_date),
-      actual_end_date = COALESCE($10, actual_end_date),
+      start_date = COALESCE(
+        $8,
+        start_date
+      ),
 
-      manager_id = COALESCE($11, manager_id),
-      manager_name = COALESCE($12, manager_name),
+      expected_end_date = COALESCE(
+        $9,
+        expected_end_date
+      ),
 
-      client_id = COALESCE($13, client_id),
-      client_name = COALESCE($14, client_name),
-      client_record_id = COALESCE($15, client_record_id),
+      actual_end_date = COALESCE(
+        $10,
+        actual_end_date
+      ),
+
+      manager_id = COALESCE(
+        $11,
+        manager_id
+      ),
+
+      manager_name = COALESCE(
+        $12,
+        manager_name
+      ),
+
+      client_id = COALESCE(
+        $13,
+        client_id
+      ),
+
+      client_name = COALESCE(
+        $14,
+        client_name
+      ),
+
+      client_record_id = COALESCE(
+        $15,
+        client_record_id
+      ),
 
       updated_at = NOW()
 
@@ -258,6 +323,12 @@ export async function updateProject({
   );
 }
 
+/*
+|--------------------------------------------------------------------------
+| DELETE PROJECT
+|--------------------------------------------------------------------------
+*/
+
 export async function deleteProject(
   projectId,
   companyId
@@ -273,6 +344,558 @@ export async function deleteProject(
     `,
     [projectId, companyId]
   );
+
+  return result.rows[0] || null;
+}
+
+/*
+|--------------------------------------------------------------------------
+| GET DETAILED PROJECT PROGRESS
+|--------------------------------------------------------------------------
+*/
+
+export async function getProjectProgressData(
+  projectId,
+  companyId
+) {
+  const projectResult =
+    await pool.query(
+      `
+      SELECT
+        id,
+        name,
+        progress,
+        start_date,
+        expected_end_date,
+        actual_end_date,
+        status
+
+      FROM projects
+
+      WHERE id = $1
+        AND company_id = $2
+
+      LIMIT 1
+      `,
+      [projectId, companyId]
+    );
+
+  const project =
+    projectResult.rows[0];
+
+  if (!project) {
+    return null;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | Progress history
+  |--------------------------------------------------------------------------
+  */
+
+  const updatesResult =
+    await pool.query(
+      `
+      SELECT
+        ppu.id,
+        ppu.actual_progress,
+        ppu.planned_progress,
+        ppu.note,
+        ppu.recorded_at,
+        ppu.created_at,
+        ppu.created_by,
+
+        u.first_name,
+        u.last_name
+
+      FROM project_progress_updates ppu
+
+      LEFT JOIN users u
+        ON u.id = ppu.created_by
+
+      WHERE ppu.project_id = $1
+        AND ppu.company_id = $2
+
+      ORDER BY
+        ppu.recorded_at ASC
+      `,
+      [projectId, companyId]
+    );
+
+  /*
+  |--------------------------------------------------------------------------
+  | Milestones
+  |--------------------------------------------------------------------------
+  */
+
+  const milestonesResult =
+    await pool.query(
+      `
+      SELECT
+        id,
+        title,
+        description,
+        target_date,
+        weight,
+        status,
+        completed_at,
+        created_by,
+        created_at,
+        updated_at
+
+      FROM project_milestones
+
+      WHERE project_id = $1
+        AND company_id = $2
+
+      ORDER BY
+        target_date ASC NULLS LAST,
+        created_at ASC
+      `,
+      [projectId, companyId]
+    );
+
+  /*
+  |--------------------------------------------------------------------------
+  | Planned progress
+  |--------------------------------------------------------------------------
+  |
+  | If a planned percentage was manually recorded, use the latest one.
+  |
+  | Otherwise calculate a simple schedule-based planned percentage using
+  | the project's start and expected completion dates.
+  |
+  */
+
+  let plannedProgressToday = null;
+
+  const latestPlanned =
+    [...updatesResult.rows]
+      .reverse()
+      .find(
+        (item) =>
+          item.planned_progress !==
+          null
+      );
+
+  if (latestPlanned) {
+    plannedProgressToday = Number(
+      latestPlanned.planned_progress
+    );
+  } else if (
+    project.start_date &&
+    project.expected_end_date
+  ) {
+    const start = new Date(
+      project.start_date
+    );
+
+    const end = new Date(
+      project.expected_end_date
+    );
+
+    const now = new Date();
+
+    const totalDuration =
+      end.getTime() -
+      start.getTime();
+
+    const elapsedDuration =
+      now.getTime() -
+      start.getTime();
+
+    if (totalDuration > 0) {
+      plannedProgressToday =
+        Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(
+              (elapsedDuration /
+                totalDuration) *
+                100
+            )
+          )
+        );
+    }
+  }
+
+  const actualProgress =
+    Number(
+      project.progress || 0
+    );
+
+  const variance =
+    plannedProgressToday === null
+      ? null
+      : actualProgress -
+        plannedProgressToday;
+
+  return {
+    project,
+
+    actual_progress:
+      actualProgress,
+
+    planned_progress_today:
+      plannedProgressToday,
+
+    variance,
+
+    milestones:
+      milestonesResult.rows,
+
+    updates:
+      updatesResult.rows,
+  };
+}
+
+/*
+|--------------------------------------------------------------------------
+| RECORD PROJECT PROGRESS UPDATE
+|--------------------------------------------------------------------------
+*/
+
+export async function recordProjectProgressUpdate({
+  projectId,
+  companyId,
+  userId,
+  actualProgress,
+  plannedProgress = null,
+  note = null,
+}) {
+  const actual = Number(
+    actualProgress
+  );
+
+  if (
+    !Number.isFinite(actual) ||
+    actual < 0 ||
+    actual > 100
+  ) {
+    throw new Error(
+      "Actual progress must be between 0 and 100."
+    );
+  }
+
+  let planned = null;
+
+  if (
+    plannedProgress !== null &&
+    plannedProgress !== undefined &&
+    plannedProgress !== ""
+  ) {
+    planned = Number(
+      plannedProgress
+    );
+
+    if (
+      !Number.isFinite(planned) ||
+      planned < 0 ||
+      planned > 100
+    ) {
+      throw new Error(
+        "Planned progress must be between 0 and 100."
+      );
+    }
+  }
+
+  const client =
+    await pool.connect();
+
+  try {
+    await client.query(
+      "BEGIN"
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | Update current project percentage
+    |--------------------------------------------------------------------------
+    */
+
+    const projectResult =
+      await client.query(
+        `
+        UPDATE projects
+
+        SET
+          progress = $1,
+          updated_at = NOW()
+
+        WHERE id = $2
+          AND company_id = $3
+
+        RETURNING
+          id,
+          name,
+          progress
+        `,
+        [
+          actual,
+          projectId,
+          companyId,
+        ]
+      );
+
+    if (
+      projectResult.rows.length ===
+      0
+    ) {
+      await client.query(
+        "ROLLBACK"
+      );
+
+      return null;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Create historical progress record
+    |--------------------------------------------------------------------------
+    */
+
+    const updateResult =
+      await client.query(
+        `
+        INSERT INTO project_progress_updates (
+          company_id,
+          project_id,
+          created_by,
+          actual_progress,
+          planned_progress,
+          note
+        )
+
+        VALUES (
+          $1,
+          $2,
+          $3,
+          $4,
+          $5,
+          $6
+        )
+
+        RETURNING *
+        `,
+        [
+          companyId,
+          projectId,
+          userId,
+          actual,
+          planned,
+          note?.trim() || null,
+        ]
+      );
+
+    await client.query(
+      "COMMIT"
+    );
+
+    return {
+      project:
+        projectResult.rows[0],
+
+      update:
+        updateResult.rows[0],
+    };
+  } catch (error) {
+    await client.query(
+      "ROLLBACK"
+    );
+
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| CREATE PROJECT MILESTONE
+|--------------------------------------------------------------------------
+*/
+
+export async function createProjectMilestoneRecord({
+  projectId,
+  companyId,
+  userId,
+  title,
+  description = null,
+  targetDate = null,
+  weight = 0,
+}) {
+  const cleanTitle = String(
+    title || ""
+  ).trim();
+
+  if (!cleanTitle) {
+    throw new Error(
+      "Milestone title is required."
+    );
+  }
+
+  const safeWeight = Number(
+    weight || 0
+  );
+
+  if (
+    !Number.isFinite(
+      safeWeight
+    ) ||
+    safeWeight < 0 ||
+    safeWeight > 100
+  ) {
+    throw new Error(
+      "Milestone weight must be between 0 and 100."
+    );
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | Confirm project exists inside company
+  |--------------------------------------------------------------------------
+  */
+
+  const projectResult =
+    await pool.query(
+      `
+      SELECT id
+
+      FROM projects
+
+      WHERE id = $1
+        AND company_id = $2
+
+      LIMIT 1
+      `,
+      [
+        projectId,
+        companyId,
+      ]
+    );
+
+  if (
+    projectResult.rows.length ===
+    0
+  ) {
+    return null;
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | Create milestone
+  |--------------------------------------------------------------------------
+  */
+
+  const result =
+    await pool.query(
+      `
+      INSERT INTO project_milestones (
+        company_id,
+        project_id,
+        title,
+        description,
+        target_date,
+        weight,
+        status,
+        created_by
+      )
+
+      VALUES (
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6,
+        'pending',
+        $7
+      )
+
+      RETURNING *
+      `,
+      [
+        companyId,
+        projectId,
+        cleanTitle,
+
+        description?.trim() ||
+          null,
+
+        targetDate || null,
+
+        safeWeight,
+
+        userId,
+      ]
+    );
+
+  return result.rows[0];
+}
+
+/*
+|--------------------------------------------------------------------------
+| UPDATE PROJECT MILESTONE STATUS
+|--------------------------------------------------------------------------
+*/
+export async function updateProjectMilestoneStatusRecord({
+  projectId,
+  milestoneId,
+  companyId,
+  status,
+}) {
+  const allowedStatuses =
+    new Set([
+      "pending",
+      "in_progress",
+      "completed",
+      "blocked",
+    ]);
+
+  if (
+    !allowedStatuses.has(
+      status
+    )
+  ) {
+    throw new Error(
+      "Invalid milestone status."
+    );
+  }
+
+  const result =
+    await pool.query(
+      `
+      UPDATE project_milestones
+
+      SET
+        status = $1::varchar,
+
+        completed_at =
+          CASE
+            WHEN $1::varchar = 'completed'
+              THEN COALESCE(
+                completed_at,
+                NOW()
+              )
+            ELSE NULL
+          END,
+
+        updated_at = NOW()
+
+      WHERE id = $2
+        AND project_id = $3
+        AND company_id = $4
+
+      RETURNING *
+      `,
+      [
+        status,
+        milestoneId,
+        projectId,
+        companyId,
+      ]
+    );
 
   return result.rows[0] || null;
 }

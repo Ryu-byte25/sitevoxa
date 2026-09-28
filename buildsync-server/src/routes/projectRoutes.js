@@ -6,6 +6,10 @@ import {
   getOne,
   update,
   remove,
+  getProgress,
+  recordProgress,
+  createMilestone,
+  changeMilestoneStatus,
 } from "../controllers/projectController.js";
 
 import {
@@ -20,9 +24,6 @@ const router = express.Router();
 |--------------------------------------------------------------------------
 | Authentication
 |--------------------------------------------------------------------------
-|
-| Every project route requires an authenticated user.
-|
 */
 
 router.use(authenticate);
@@ -31,11 +32,6 @@ router.use(authenticate);
 |--------------------------------------------------------------------------
 | CREATE PROJECT
 |--------------------------------------------------------------------------
-|
-| Creating a project is a company-level operation.
-|
-| Owners and admins can create projects.
-|
 */
 
 router.post(
@@ -51,12 +47,6 @@ router.post(
 |--------------------------------------------------------------------------
 | LIST COMPANY PROJECTS
 |--------------------------------------------------------------------------
-|
-| Authentication is enough here.
-|
-| The controller/service already scopes the query
-| to req.user.companyId.
-|
 */
 
 router.get(
@@ -66,17 +56,53 @@ router.get(
 
 /*
 |--------------------------------------------------------------------------
-| GET SINGLE PROJECT
+| PROJECT PROGRESS
 |--------------------------------------------------------------------------
 |
-| The project must:
+| These routes MUST remain above /:id.
 |
-| 1. Belong to the authenticated user's company.
-| 2. Be accessible to the authenticated user.
-|
-| Owner/admin automatically receive company-level access.
-| Other users must belong to the project.
-|
+*/
+
+router.get(
+  "/:id/progress",
+  authorizeProject(),
+  getProgress
+);
+
+router.post(
+  "/:id/progress",
+  authorizeProject(
+    "project_manager"
+  ),
+  recordProgress
+);
+
+/*
+|--------------------------------------------------------------------------
+| PROJECT MILESTONES
+|--------------------------------------------------------------------------
+*/
+
+router.post(
+  "/:id/milestones",
+  authorizeProject(
+    "project_manager"
+  ),
+  createMilestone
+);
+
+router.patch(
+  "/:id/milestones/:milestoneId",
+  authorizeProject(
+    "project_manager"
+  ),
+  changeMilestoneStatus
+);
+
+/*
+|--------------------------------------------------------------------------
+| GET SINGLE PROJECT
+|--------------------------------------------------------------------------
 */
 
 router.get(
@@ -89,10 +115,6 @@ router.get(
 |--------------------------------------------------------------------------
 | UPDATE PROJECT
 |--------------------------------------------------------------------------
-|
-| Only project managers assigned to the project,
-| plus company owners/admins, can update it.
-|
 */
 
 router.patch(
@@ -107,11 +129,6 @@ router.patch(
 |--------------------------------------------------------------------------
 | DELETE PROJECT
 |--------------------------------------------------------------------------
-|
-| Deleting a project is a destructive operation.
-|
-| Only company owners/admins can delete projects.
-|
 */
 
 router.delete(

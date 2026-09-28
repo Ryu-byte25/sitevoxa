@@ -5129,6 +5129,13 @@ export default function ProjectDetails() {
   }
 
 
+  function handleOpenProgress() {
+    navigate(
+      `/projects/${projectId}/progress`
+    );
+  }
+
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -5610,7 +5617,7 @@ export default function ProjectDetails() {
 
         {/* FINANCIALS */}
 
-        <section className="grid gap-4 md:grid-cols-2">
+        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 
           <button
             type="button"
@@ -5643,6 +5650,41 @@ export default function ProjectDetails() {
 
             <div className="mt-4 text-sm font-semibold text-green-600">
               Open Budget →
+            </div>
+          </button>
+
+
+          <button
+            type="button"
+            onClick={
+              handleOpenProgress
+            }
+            className="group rounded-3xl border border-slate-200 bg-white p-6 text-left shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-green-200 hover:shadow-md"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-green-50 transition-colors group-hover:bg-green-100">
+              <TrendingUp
+                size={21}
+                className="text-green-600"
+              />
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-4">
+              <h3 className="font-semibold text-slate-900">
+                Progress Tracking
+              </h3>
+
+              <ArrowLeft
+                size={17}
+                className="rotate-180 text-slate-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-green-600"
+              />
+            </div>
+
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Record project progress, compare planned and actual completion, and manage project milestones.
+            </p>
+
+            <div className="mt-4 text-sm font-semibold text-green-600">
+              Open Progress →
             </div>
           </button>
 
