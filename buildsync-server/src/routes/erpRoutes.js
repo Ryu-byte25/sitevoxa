@@ -1,0 +1,11 @@
+import express from "express";
+import { authenticate, authorize } from "../middleware/authMiddleware.js";
+import { listErp, createErp, updateErp, deleteErp, erpSummary } from "../controllers/erpController.js";
+const router=express.Router();
+router.use(authenticate);
+router.get("/summary", erpSummary);
+router.get("/:resource", listErp);
+router.post("/:resource", authorize("owner","admin","project_manager","site_engineer"), createErp);
+router.patch("/:resource/:id", authorize("owner","admin","project_manager","site_engineer"), updateErp);
+router.delete("/:resource/:id", authorize("owner","admin"), deleteErp);
+export default router;

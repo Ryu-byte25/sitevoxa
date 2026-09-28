@@ -26,6 +26,7 @@ import workerRoutes from "./routes/workerRoutes.js";
 import clientRoutes from "./routes/clientRoutes.js";
 import companyRoutes from "./routes/companyRoutes.js";
 import settingsRoutes from "./routes/settingsRoutes.js";
+import erpRoutes from "./routes/erpRoutes.js";
 
 import {
   verifyAccessToken,
@@ -368,6 +369,7 @@ app.use("/api/companies", companyRoutes);
 app.use("/api/settings", settingsRoutes);
 
 app.use("/api/clients", clientRoutes);
+app.use("/api/erp", erpRoutes);
 
 /*
 |--------------------------------------------------------------------------

@@ -22,6 +22,7 @@ import {
   RefreshCw,
   Users,
   Wallet,
+  Boxes,
   X,
 } from "lucide-react";
 
@@ -178,6 +179,12 @@ const links = [
     icon: BarChart3,
     path: "/reports",
     roles: ["owner", "admin", "project_manager"],
+  },
+  {
+    name: "ERP Operations",
+    icon: Boxes,
+    path: "/erp",
+    roles: ["owner", "admin", "project_manager", "site_engineer"],
   },
   {
     name: "Settings",
