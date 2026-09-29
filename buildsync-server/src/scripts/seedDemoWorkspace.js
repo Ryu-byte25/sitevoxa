@@ -114,19 +114,15 @@ async function main() {
       });
     }
 
-    // Optional richer data: only seed tables/columns that exist in the deployed schema.
     const clientSeeds = [
-      { name: "Northstar Properties Ltd", email: "projects@northstar.example", phone: "+234 803 555 0101", company_name: "Northstar Properties Ltd", status: "active" },
-      { name: "Cedar Capital Partners", email: "development@cedar.example", phone: "+234 803 555 0102", company_name: "Cedar Capital Partners", status: "active" },
-      { name: "FCT Logistics Group", email: "facilities@fctlogistics.example", phone: "+234 803 555 0103", company_name: "FCT Logistics Group", status: "lead" },
+      { client_type: "company", company_name: "Northstar Properties Ltd", email: "projects@northstar.example", phone: "+234 803 555 0101", status: "active", city: "Abuja", country: "Nigeria", industry: "Real Estate Development" },
+      { client_type: "company", company_name: "Cedar Capital Partners", email: "development@cedar.example", phone: "+234 803 555 0102", status: "active", city: "Abuja", country: "Nigeria", industry: "Property Investment" },
+      { client_type: "company", company_name: "FCT Logistics Group", email: "facilities@fctlogistics.example", phone: "+234 803 555 0103", status: "active", city: "Abuja", country: "Nigeria", industry: "Logistics" },
     ];
     const clientCols = await columnNames(client, "clients");
     if (clientCols.size) {
       for (const seed of clientSeeds) {
-        const identityCol = clientCols.has("email") ? "email" : clientCols.has("name") ? "name" : null;
-        if (!identityCol) break;
-        const identity = seed[identityCol];
-        const exists = await client.query(`SELECT 1 FROM clients WHERE company_id=$1 AND "${identityCol}"=$2 LIMIT 1`, [company.id, identity]);
+        const exists = await client.query(`SELECT 1 FROM clients WHERE company_id=$1 AND LOWER(company_name)=LOWER($2) LIMIT 1`, [company.id, seed.company_name]);
         if (!exists.rowCount) await insertDynamic(client, "clients", { company_id: company.id, ...seed, created_by: owner.id });
       }
     }
@@ -141,8 +137,7 @@ async function main() {
       for (const [code, title, startAt, endAt] of events) {
         const project = projects.find((p) => p.project_code === code);
         if (!project) continue;
-        const titleCol = eventCols.has("title") ? "title" : null;
-        if (!titleCol) break;
+        if (!eventCols.has("title")) break;
         const exists = await client.query(`SELECT 1 FROM calendar_events WHERE project_id=$1 AND title=$2 LIMIT 1`, [project.id, title]);
         if (!exists.rowCount) await insertDynamic(client, "calendar_events", {
           company_id: company.id, project_id: project.id, created_by: owner.id, title,
