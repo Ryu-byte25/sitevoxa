@@ -232,6 +232,12 @@ app.get(
 | REST API Routes
 |--------------------------------------------------------------------------
 */
+app.use(
+  "/api/leads",
+  leadRoutes
+);
+
+
 
 app.use(
   "/api/auth",
@@ -317,11 +323,6 @@ app.use(
   "/api",
   notificationRoutes
 );
-app.use(
-  "/api/leads",
-  leadRoutes
-);
-
 
 /*
 |--------------------------------------------------------------------------
