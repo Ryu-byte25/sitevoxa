@@ -6,16 +6,18 @@ import {
   initializeCheckout,
   verifyCheckout,
 } from "../controllers/paymentController.js";
+import {
+  getCurrentSubscription,
+  getPaymentHistory,
+} from "../controllers/subscriptionController.js";
 
 const router = express.Router();
 
-// Public, read-only pricing context. The server determines the visitor's market.
 router.get("/market", getPricingMarket);
-
-// Paystack calls this route directly. Signature verification happens in the controller.
 router.post("/webhook", handlePaystackWebhook);
 
-// Only company owners/admins may start or verify company subscription checkout.
+router.get("/subscription", authenticate, getCurrentSubscription);
+router.get("/history", authenticate, authorize("owner", "admin"), getPaymentHistory);
 router.post("/checkout", authenticate, authorize("owner", "admin"), initializeCheckout);
 router.get("/verify/:reference", authenticate, authorize("owner", "admin"), verifyCheckout);
 
