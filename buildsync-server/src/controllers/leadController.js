@@ -1,4 +1,8 @@
 import pool from "../config/database.js";
+import {
+  sendDemoLeadNotification,
+  sendDemoRequestConfirmation,
+} from "../services/emailService.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_PLANS = new Set(["starter", "professional", "business", "enterprise"]);
@@ -30,10 +34,34 @@ export async function createDemoLead(req, res) {
       [name, email, company, message, interestedPlan]
     );
 
+    const lead = rows[0];
+
+    // The lead is already safely stored before email delivery is attempted.
+    // Email-provider failures must never turn a captured lead into a failed form submission.
+    const emailResults = await Promise.allSettled([
+      sendDemoLeadNotification({
+        id: lead.id,
+        name,
+        email,
+        company,
+        message,
+        interestedPlan,
+        createdAt: lead.created_at,
+      }),
+      sendDemoRequestConfirmation({ name, email, company }),
+    ]);
+
+    emailResults.forEach((result, index) => {
+      if (result.status === "rejected") {
+        const emailType = index === 0 ? "sales notification" : "prospect confirmation";
+        console.error(`Demo lead ${emailType} failed for ${lead.id}:`, result.reason);
+      }
+    });
+
     return res.status(201).json({
       success: true,
       message: "Demo request received. We'll be in touch shortly.",
-      lead: rows[0],
+      lead,
     });
   } catch (error) {
     console.error("Create demo lead error:", error);
