@@ -1,12 +1,16 @@
 import express from "express";
 import { authenticate, authorize } from "../middleware/authMiddleware.js";
 import {
+  getPricingMarket,
   handlePaystackWebhook,
   initializeCheckout,
   verifyCheckout,
 } from "../controllers/paymentController.js";
 
 const router = express.Router();
+
+// Public, read-only pricing context. The server determines the visitor's market.
+router.get("/market", getPricingMarket);
 
 // Paystack calls this route directly. Signature verification happens in the controller.
 router.post("/webhook", handlePaystackWebhook);
