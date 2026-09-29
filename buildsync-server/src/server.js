@@ -30,6 +30,7 @@ import erpRoutes from "./routes/erpRoutes.js";
 import procurementRoutes from "./routes/procurementRoutes.js";
 import tenderRoutes from "./routes/tenderRoutes.js";
 import leadRoutes from "./routes/leadRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 import {
   verifyAccessToken,
 } from "./utils/jwt.js";
@@ -137,6 +138,12 @@ app.use(
 app.use(
   express.json({
     limit: "2mb",
+
+    verify: (req, res, buf) => {
+      if (req.originalUrl === "/api/payments/webhook") {
+        req.rawBody = Buffer.from(buf);
+      }
+    },
   })
 );
 
@@ -254,16 +261,20 @@ app.get(
 |--------------------------------------------------------------------------
 */
 app.use(
+  "/api/auth",
+  authRoutes
+);
+app.use(
   "/api/leads",
   leadRoutes
 );
 
-
-
 app.use(
-  "/api/auth",
-  authRoutes
+  "/api/payments",
+  paymentRoutes
 );
+
+
 
 
 /*
