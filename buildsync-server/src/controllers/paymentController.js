@@ -13,6 +13,26 @@ function paymentError(res, status, message, code) {
   return res.status(status).json({ success: false, message, code });
 }
 
+function normalizeCountryCode(value) {
+  const country = String(value || "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(country) ? country : null;
+}
+
+function resolveCheckoutMarket(req) {
+  // Render web services sit behind Cloudflare. Prefer Cloudflare's country header
+  // when it is available. Never trust a market value supplied in req.body.
+  const country = normalizeCountryCode(req.headers["cf-ipcountry"]);
+
+  if (country === "NG") return { market: "nigeria", country, source: "cf-ipcountry" };
+  if (country && country !== "XX" && country !== "T1") {
+    return { market: "international", country, source: "cf-ipcountry" };
+  }
+
+  // Fail closed to international pricing if the trusted country signal is
+  // unavailable/unknown. This prevents a client from selecting local pricing.
+  return { market: "international", country: country || null, source: "fallback" };
+}
+
 async function activateSubscriptionFromTransaction(client, transaction, providerData) {
   const periodStart = providerData?.paid_at ? new Date(providerData.paid_at) : new Date();
   const periodEnd = new Date(periodStart);
@@ -81,13 +101,18 @@ export async function initializeCheckout(req, res) {
   let transactionId = null;
 
   try {
-    const { planId, market, billingCycle } = req.body || {};
+    const { planId, billingCycle } = req.body || {};
+    const detectedMarket = resolveCheckoutMarket(req);
     let resolved;
 
     try {
-      resolved = resolvePlanPrice({ planId, market, billingCycle });
+      resolved = resolvePlanPrice({
+        planId,
+        market: detectedMarket.market,
+        billingCycle,
+      });
     } catch (error) {
-      return paymentError(res, 400, "Invalid plan, market or billing cycle.", error.message);
+      return paymentError(res, 400, "Invalid plan or billing cycle.", error.message);
     }
 
     const amountMinor = toMinorUnit(resolved.amount);
@@ -139,6 +164,8 @@ export async function initializeCheckout(req, res) {
         planId: resolved.planId,
         market: resolved.market,
         billingCycle: resolved.billingCycle,
+        pricingCountry: detectedMarket.country,
+        pricingSource: detectedMarket.source,
       },
     });
 
