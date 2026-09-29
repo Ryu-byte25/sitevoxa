@@ -130,11 +130,11 @@ async function main() {
     const eventCols = await columnNames(client, "calendar_events");
     if (eventCols.size) {
       const events = [
-        ["ABP-001", "Weekly site coordination", "2026-10-02T09:00:00+01:00", "2026-10-02T10:00:00+01:00"],
-        ["ABP-001", "Client progress inspection", "2026-10-06T11:00:00+01:00", "2026-10-06T13:00:00+01:00"],
-        ["ABP-002", "Concrete pour - first floor", "2026-10-08T07:00:00+01:00", "2026-10-08T15:00:00+01:00"],
+        ["ABP-001", "Weekly site coordination", "2026-10-02T09:00:00+01:00", "2026-10-02T10:00:00+01:00", "meeting", "normal"],
+        ["ABP-001", "Client progress inspection", "2026-10-06T11:00:00+01:00", "2026-10-06T13:00:00+01:00", "inspection", "high"],
+        ["ABP-002", "Concrete pour - first floor", "2026-10-08T07:00:00+01:00", "2026-10-08T15:00:00+01:00", "milestone", "high"],
       ];
-      for (const [code, title, startAt, endAt] of events) {
+      for (const [code, title, startAt, endAt, eventType, priority] of events) {
         const project = projects.find((p) => p.project_code === code);
         if (!project) continue;
         if (!eventCols.has("title")) break;
@@ -142,7 +142,7 @@ async function main() {
         if (!exists.rowCount) await insertDynamic(client, "calendar_events", {
           company_id: company.id, project_id: project.id, created_by: owner.id, title,
           description: "ApexBuild demo schedule event.", start_at: startAt, end_at: endAt,
-          start_time: startAt, end_time: endAt, event_type: "meeting", status: "scheduled", priority: "medium",
+          event_type: eventType, status: "scheduled", priority,
         });
       }
     }
