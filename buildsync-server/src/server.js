@@ -55,17 +55,42 @@ const CLIENT_URL =
   process.env.CLIENT_URL ||
   "http://localhost:5173";
 
+const allowedOrigins = [
+  CLIENT_URL,
+  process.env.FRONTEND_URL,
+  "https://ryu-byte25.github.io",
+  "http://localhost:5173",
+].filter(Boolean);
+
+const corsOptions = {
+  origin(origin, callback) {
+    // Allow curl, Postman, health checks,
+    // and server-to-server requests.
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(
+      new Error(`Not allowed by CORS: ${origin}`)
+    );
+  },
+
+  credentials: true,
+};
 
 /*
 |--------------------------------------------------------------------------
 | Socket.IO
 |--------------------------------------------------------------------------
 */
-
 const io = new Server(server, {
   cors: {
-    origin: CLIENT_URL,
-    credentials: true,
+    ...corsOptions,
+
     methods: [
       "GET",
       "POST",
@@ -100,12 +125,8 @@ app.use(
 );
 
 app.use(
-  cors({
-    origin: CLIENT_URL,
-    credentials: true,
-  })
+  cors(corsOptions)
 );
-
 
 /*
 |--------------------------------------------------------------------------
