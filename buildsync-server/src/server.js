@@ -29,6 +29,7 @@ import settingsRoutes from "./routes/settingsRoutes.js";
 import erpRoutes from "./routes/erpRoutes.js";
 import procurementRoutes from "./routes/procurementRoutes.js";
 import tenderRoutes from "./routes/tenderRoutes.js";
+import leadRoutes from "./routes/leadRoutes.js";
 import {
   verifyAccessToken,
 } from "./utils/jwt.js";
@@ -315,6 +316,10 @@ app.use(
 app.use(
   "/api",
   notificationRoutes
+);
+app.use(
+  "/api/leads",
+  leadRoutes
 );
 
 
