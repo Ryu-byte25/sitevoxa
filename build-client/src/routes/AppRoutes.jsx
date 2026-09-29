@@ -22,8 +22,10 @@ import Messages from "@/pages/Messages";
 import Reports from "@/pages/Reports";
 import Calendar from "@/pages/Calendar";
 import Settings from "@/pages/Settings";
+import Billing from "@/pages/Billing";
+import PaymentSuccess from "@/pages/PaymentSuccess";
 import ERP from "@/pages/ERP";
-import Procurement from "../pages/Procurement.jsx";
+import Procurement from "@/pages/Procurement";
 import Tenders from "@/pages/Tenders";
 
 import Login from "@/pages/auth/Login";
@@ -44,10 +46,11 @@ APP ROUTES
 --------------------------------------------------------------------------
 Public:
 /login
+/register
 /accept-invitation?token=...
 
 Protected:
-Everything inside ProtectedRoute
+Everything inside ProtectedRoute, including the Paystack return page.
 
 Role protected:
 Internal modules are restricted by company role.
@@ -58,97 +61,40 @@ export default function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* =====================================================
-            PUBLIC ROUTES
-        ===================================================== */}
+        {/* PUBLIC ROUTES */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/accept-invitation" element={<AcceptInvitation />} />
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
-
-        <Route
-          path="/register"
-          element={<Register />}
-        />
-
-        <Route
-          path="/accept-invitation"
-          element={<AcceptInvitation />}
-        />
-
-        {/* =====================================================
-            PROTECTED APPLICATION
-        ===================================================== */}
-
+        {/* PROTECTED APPLICATION */}
         <Route element={<ProtectedRoute />}>
+          {/* Payment return intentionally sits outside AppLayout so checkout
+              verification gets a focused full-screen state. */}
+          <Route path="payment-success" element={<PaymentSuccess />} />
+
           <Route element={<AppLayout />}>
-            {/* =================================================
-                DASHBOARD
-            ================================================= */}
+            {/* DASHBOARD */}
+            <Route index element={<Dashboard />} />
+            <Route path="notifications" element={<Notifications />} />
 
-            <Route
-              index
-              element={<Dashboard />}
-            />
-            <Route
-               path="notifications"
-              element={<Notifications />}
-            />
-          
+            {/* PROJECTS */}
+            <Route path="projects" element={<Projects />} />
+            <Route path="projects/:projectId" element={<ProjectDetails />} />
+            <Route path="projects/:projectId/progress" element={<ProjectProgress />} />
+            <Route path="projects/:projectId/budget" element={<Budget />} />
 
-            {/* =================================================
-                PROJECTS
-            ================================================= */}
-
-            <Route
-              path="projects"
-              element={<Projects />}
-            />
-
-            <Route
-              path="projects/:projectId"
-              element={<ProjectDetails />}
-            />
-            <Route
-               path="projects/:projectId/progress"
-               element={<ProjectProgress />}
-            />
-
-            {/* =================================================
-                PROJECT BUDGET
-            ================================================= */}
-
-            <Route
-              path="projects/:projectId/budget"
-              element={<Budget />}
-            />
-
-            {/* =================================================
-                GLOBAL / INTERNAL BUDGET
-            ================================================= */}
-
+            {/* GLOBAL / INTERNAL BUDGET */}
             <Route
               element={
                 <RoleRoute
-                  allowedRoles={[
-                    "owner",
-                    "admin",
-                    "project_manager",
-                  ]}
+                  allowedRoles={["owner", "admin", "project_manager"]}
                 />
               }
             >
-              <Route
-                path="budget"
-                element={<BudgetOverview />}
-              />
+              <Route path="budget" element={<BudgetOverview />} />
             </Route>
 
-            {/* =================================================
-                SITE MODE
-            ================================================= */}
-
+            {/* SITE MODE */}
             <Route
               element={
                 <RoleRoute
@@ -162,26 +108,13 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="site-mode"
-                element={<SiteMode />}
-              />
+              <Route path="site-mode" element={<SiteMode />} />
             </Route>
 
-            <Route
-              path="sync"
-              element={<SyncCenter />}
-            />
+            <Route path="sync" element={<SyncCenter />} />
+            <Route path="weather" element={<Weather />} />
 
-            <Route
-              path="weather"
-              element={<Weather />}
-            />
-
-            {/* =================================================
-                TASKS
-            ================================================= */}
-
+            {/* TASKS */}
             <Route
               element={
                 <RoleRoute
@@ -195,21 +128,11 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="tasks"
-                element={<Tasks />}
-              />
-
-              <Route
-                path="projects/:projectId/tasks"
-                element={<Tasks />}
-              />
+              <Route path="tasks" element={<Tasks />} />
+              <Route path="projects/:projectId/tasks" element={<Tasks />} />
             </Route>
 
-            {/* =================================================
-                WORKERS
-            ================================================= */}
-
+            {/* WORKERS */}
             <Route
               element={
                 <RoleRoute
@@ -222,42 +145,22 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="workers"
-                element={<Workers />}
-              />
+              <Route path="workers" element={<Workers />} />
             </Route>
 
-            {/* =================================================
-                CLIENT MANAGEMENT
-            ================================================= */}
-
+            {/* CLIENT MANAGEMENT */}
             <Route
               element={
                 <RoleRoute
-                  allowedRoles={[
-                    "owner",
-                    "admin",
-                    "project_manager",
-                  ]}
+                  allowedRoles={["owner", "admin", "project_manager"]}
                 />
               }
             >
-              <Route
-                path="clients"
-                element={<Clients />}
-              />
-
-              <Route
-                path="clients/:clientId"
-                element={<ClientDetails />}
-              />
+              <Route path="clients" element={<Clients />} />
+              <Route path="clients/:clientId" element={<ClientDetails />} />
             </Route>
 
-            {/* =================================================
-                DIRECTORY
-            ================================================= */}
-
+            {/* DIRECTORY */}
             <Route
               element={
                 <RoleRoute
@@ -271,16 +174,10 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="directory"
-                element={<Directory />}
-              />
+              <Route path="directory" element={<Directory />} />
             </Route>
 
-            {/* =================================================
-                DOCUMENTS
-            ================================================= */}
-
+            {/* DOCUMENTS */}
             <Route
               element={
                 <RoleRoute
@@ -294,16 +191,10 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="documents"
-                element={<Documents />}
-              />
+              <Route path="documents" element={<Documents />} />
             </Route>
 
-            {/* =================================================
-                MESSAGES
-            ================================================= */}
-
+            {/* MESSAGES */}
             <Route
               element={
                 <RoleRoute
@@ -317,16 +208,10 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="messages"
-                element={<Messages />}
-              />
+              <Route path="messages" element={<Messages />} />
             </Route>
 
-            {/* =================================================
-                CALENDAR
-            ================================================= */}
-
+            {/* CALENDAR */}
             <Route
               element={
                 <RoleRoute
@@ -341,16 +226,21 @@ export default function AppRoutes() {
                 />
               }
             >
-              <Route
-                path="calendar"
-                element={<Calendar />}
-              />
+              <Route path="calendar" element={<Calendar />} />
             </Route>
 
-            {/* =================================================
-                REPORTS
-            ================================================= */}
+            {/* REPORTS */}
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={["owner", "admin", "project_manager"]}
+                />
+              }
+            >
+              <Route path="reports" element={<Reports />} />
+            </Route>
 
+            {/* ERP OPERATIONS */}
             <Route
               element={
                 <RoleRoute
@@ -358,64 +248,38 @@ export default function AppRoutes() {
                     "owner",
                     "admin",
                     "project_manager",
+                    "site_engineer",
                   ]}
                 />
               }
             >
-              <Route
-                path="reports"
-                element={<Reports />}
-              />
-            </Route>
-
-            {/* =================================================
-                ERP OPERATIONS
-            ================================================= */}
-            <Route element={<RoleRoute allowedRoles={["owner", "admin", "project_manager", "site_engineer"]} />}>
               <Route path="erp" element={<ERP />} />
+              <Route path="procurement" element={<Procurement />} />
+              <Route path="tenders" element={<Tenders />} />
             </Route>
-              <Route
-  path="procurement"
-  element={<Procurement />}
-/>
- <Route path="tenders" element={<Tenders />} />
 
-            {/* =================================================
-                SETTINGS
-            ================================================= */}
-
+            {/* BILLING */}
             <Route
               element={
-                <RoleRoute
-                  allowedRoles={[
-                    "owner",
-                    "admin",
-                    "client",
-                  ]}
-                />
+                <RoleRoute allowedRoles={["owner", "admin"]} />
               }
             >
-              <Route
-                path="settings"
-                element={<Settings />}
-              />
+              <Route path="billing" element={<Billing />} />
+            </Route>
+
+            {/* SETTINGS */}
+            <Route
+              element={
+                <RoleRoute allowedRoles={["owner", "admin", "client"]} />
+              }
+            >
+              <Route path="settings" element={<Settings />} />
             </Route>
           </Route>
         </Route>
 
-        {/* =====================================================
-            UNKNOWN ROUTES
-        ===================================================== */}
-
-        <Route
-          path="*"
-          element={
-            <Navigate
-              to="/"
-              replace
-            />
-          }
-        />
+        {/* UNKNOWN ROUTES */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
