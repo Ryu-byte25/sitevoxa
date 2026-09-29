@@ -40,6 +40,17 @@ export const sendCompanyInvitationEmail = async ({ recipientEmail, recipientName
   return sendEmail({ to: recipientEmail, toName: recipientName, subject, htmlContent, textContent });
 };
 
+export const sendPasswordResetEmail = async ({ recipientEmail, recipientName, resetUrl, expiresInMinutes = 30 }) => {
+  if (!recipientEmail) throw new Error("Recipient email is required.");
+  if (!resetUrl) throw new Error("Password reset URL is required.");
+  const safeName = escapeHtml(recipientName || "there");
+  const safeUrl = escapeHtml(resetUrl);
+  const subject = "Reset your SiteVoxa password";
+  const htmlContent = `<!doctype html><html><body style="margin:0;background:#f4f7f5;font-family:Arial,sans-serif;color:#17352a"><div style="padding:36px 16px"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #dce7df;border-radius:16px;overflow:hidden"><div style="padding:26px 30px;background:#0b3b2d;color:#fff"><h1 style="margin:0;font-size:24px">SiteVoxa</h1></div><div style="padding:30px"><h2 style="margin-top:0">Reset your password</h2><p>Hi ${safeName},</p><p>We received a request to reset the password for your SiteVoxa account.</p><p style="margin:28px 0"><a href="${safeUrl}" style="display:inline-block;padding:14px 24px;background:#0b3b2d;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Choose a new password</a></p><p style="color:#718178">This link expires in ${expiresInMinutes} minutes and can only be used once. If you did not request this reset, you can ignore this email.</p></div></div></div></body></html>`;
+  const textContent = `Reset your SiteVoxa password\n\nHi ${recipientName || "there"},\n\nUse this link to choose a new password:\n${resetUrl}\n\nThis link expires in ${expiresInMinutes} minutes and can only be used once.`;
+  return sendEmail({ to: recipientEmail, toName: recipientName, subject, htmlContent, textContent });
+};
+
 export const sendDemoLeadNotification = async ({ id, name, email, company, message, interestedPlan, createdAt }) => {
   const salesEmail = process.env.SITEVOXA_SALES_EMAIL;
   if (!salesEmail) throw new Error("SITEVOXA_SALES_EMAIL is not configured.");
