@@ -12,132 +12,25 @@ import {
   changeMilestoneStatus,
 } from "../controllers/projectController.js";
 
-import {
-  authenticate,
-  authorize,
-  authorizeProject,
-} from "../middleware/authMiddleware.js";
+import { authenticate, authorize } from "../middleware/authMiddleware.js";
+import { authorizeProjectAccess } from "../middleware/projectAccessMiddleware.js";
 
 const router = express.Router();
 
-/*
-|--------------------------------------------------------------------------
-| Authentication
-|--------------------------------------------------------------------------
-*/
-
 router.use(authenticate);
 
-/*
-|--------------------------------------------------------------------------
-| CREATE PROJECT
-|--------------------------------------------------------------------------
-*/
+router.post("/", authorize("owner", "admin"), create);
+router.get("/", list);
 
-router.post(
-  "/",
-  authorize(
-    "owner",
-    "admin"
-  ),
-  create
-);
+// Keep these routes above /:id.
+router.get("/:id/progress", authorizeProjectAccess(), getProgress);
+router.post("/:id/progress", authorizeProjectAccess("project_manager"), recordProgress);
 
-/*
-|--------------------------------------------------------------------------
-| LIST COMPANY PROJECTS
-|--------------------------------------------------------------------------
-*/
+router.post("/:id/milestones", authorizeProjectAccess("project_manager"), createMilestone);
+router.patch("/:id/milestones/:milestoneId", authorizeProjectAccess("project_manager"), changeMilestoneStatus);
 
-router.get(
-  "/",
-  list
-);
-
-/*
-|--------------------------------------------------------------------------
-| PROJECT PROGRESS
-|--------------------------------------------------------------------------
-|
-| These routes MUST remain above /:id.
-|
-*/
-
-router.get(
-  "/:id/progress",
-  authorizeProject(),
-  getProgress
-);
-
-router.post(
-  "/:id/progress",
-  authorizeProject(
-    "project_manager"
-  ),
-  recordProgress
-);
-
-/*
-|--------------------------------------------------------------------------
-| PROJECT MILESTONES
-|--------------------------------------------------------------------------
-*/
-
-router.post(
-  "/:id/milestones",
-  authorizeProject(
-    "project_manager"
-  ),
-  createMilestone
-);
-
-router.patch(
-  "/:id/milestones/:milestoneId",
-  authorizeProject(
-    "project_manager"
-  ),
-  changeMilestoneStatus
-);
-
-/*
-|--------------------------------------------------------------------------
-| GET SINGLE PROJECT
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/:id",
-  authorizeProject(),
-  getOne
-);
-
-/*
-|--------------------------------------------------------------------------
-| UPDATE PROJECT
-|--------------------------------------------------------------------------
-*/
-
-router.patch(
-  "/:id",
-  authorizeProject(
-    "project_manager"
-  ),
-  update
-);
-
-/*
-|--------------------------------------------------------------------------
-| DELETE PROJECT
-|--------------------------------------------------------------------------
-*/
-
-router.delete(
-  "/:id",
-  authorize(
-    "owner",
-    "admin"
-  ),
-  remove
-);
+router.get("/:id", authorizeProjectAccess(), getOne);
+router.patch("/:id", authorizeProjectAccess("project_manager"), update);
+router.delete("/:id", authorize("owner", "admin"), remove);
 
 export default router;
