@@ -13,13 +13,12 @@ import {
 import {
   authenticate,
   authorize,
-  authorizeProject,
 } from "../middleware/authMiddleware.js";
+import { authorizeProjectAccess } from "../middleware/projectAccessMiddleware.js";
 
 const router = express.Router();
 
 router.use(authenticate);
-
 
 /* =========================================================
    COMPANY REPORTS
@@ -27,70 +26,48 @@ router.use(authenticate);
 
 router.get(
   "/reports/overview",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager"
-  ),
+  authorize("owner", "admin", "project_manager"),
   getCompanyOverviewReportController
 );
-
 
 /* =========================================================
    PROJECT REPORTS
 ========================================================= */
 
+const projectReportRoles = [
+  "owner",
+  "admin",
+  "project_manager",
+  "site_engineer",
+];
+
 router.get(
   "/projects/:projectId/reports/summary",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager",
-    "site_engineer"
-  ),
-  authorizeProject(),
+  authorize(...projectReportRoles),
+  authorizeProjectAccess(),
   getProjectSummaryReportController
 );
 
-
 router.get(
   "/projects/:projectId/reports/financial",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager",
-    "site_engineer"
-  ),
-  authorizeProject(),
+  authorize(...projectReportRoles),
+  authorizeProjectAccess(),
   getFinancialReportController
 );
 
-
 router.get(
   "/projects/:projectId/reports/tasks",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager",
-    "site_engineer"
-  ),
-  authorizeProject(),
+  authorize(...projectReportRoles),
+  authorizeProjectAccess(),
   getTaskProgressReportController
 );
 
-
 router.get(
   "/projects/:projectId/reports/team",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager",
-    "site_engineer"
-  ),
-  authorizeProject(),
+  authorize(...projectReportRoles),
+  authorizeProjectAccess(),
   getTeamReportController
 );
-
 
 /* =========================================================
    SAVED REPORTS
@@ -98,24 +75,14 @@ router.get(
 
 router.post(
   "/reports",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager"
-  ),
+  authorize("owner", "admin", "project_manager"),
   saveReportSnapshotController
 );
 
-
 router.get(
   "/reports",
-  authorize(
-    "owner",
-    "admin",
-    "project_manager"
-  ),
+  authorize("owner", "admin", "project_manager"),
   getSavedReportsController
 );
-
 
 export default router;
