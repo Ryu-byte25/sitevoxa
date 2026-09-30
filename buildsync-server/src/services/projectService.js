@@ -27,8 +27,8 @@ export async function createProject({companyId,userId,name,projectCode,descripti
 }
 
 // Owners/admins can see every project in their company. Everyone else only sees
-// projects they are explicitly assigned to through project_members. The client_id
-// fallback supports portal clients already linked directly on a project.
+// projects they are directly assigned to as manager/client or explicitly added
+// through project_members.
 export async function getAccessibleProjects(companyId,userId,companyRole){
   const role=String(companyRole||"").trim().toLowerCase();
   if(role==="owner"||role==="admin"){
@@ -38,7 +38,8 @@ export async function getAccessibleProjects(companyId,userId,companyRole){
   const result=await pool.query(`${PROJECT_SELECT}
     WHERE p.company_id=$1
       AND (
-        p.client_id=$2
+        p.manager_id=$2
+        OR p.client_id=$2
         OR EXISTS (
           SELECT 1 FROM project_members pm
           INNER JOIN company_members cm ON cm.id=pm.company_member_id
