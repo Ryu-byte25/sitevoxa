@@ -1,5 +1,5 @@
 import express from "express";
-
+import pool from "../config/database.js";
 import {
   createConversationController,
   getUserConversationsController,
@@ -14,276 +14,98 @@ import {
   removeConversationMemberController,
   getUnreadMessageCountController,
 } from "../controllers/messageController.js";
-
 import { authenticate } from "../middleware/authMiddleware.js";
-
+import {
+  messageMediaUpload,
+  handleMessageUploadError,
+} from "../middleware/messageUploadMiddleware.js";
+import {
+  uploadMessageMedia,
+  getMessageMediaUrl,
+} from "../services/messageMediaService.js";
 
 const router = express.Router();
-
-
-/*
-|--------------------------------------------------------------------------
-| Authentication
-|--------------------------------------------------------------------------
-|
-| Every messaging endpoint requires an authenticated SiteVoxa user.
-|
-| Authentication is handled by the existing middleware, which resolves:
-|
-| req.user.id
-| req.user.companyId
-| req.user.companyMemberId
-| req.user.role
-|
-|--------------------------------------------------------------------------
-*/
-
 router.use(authenticate);
 
+async function requireConversationMember(req, res, next) {
+  try {
+    const conversationId = req.params.conversationId;
+    const result = await pool.query(
+      `SELECT c.id
+       FROM conversations c
+       INNER JOIN conversation_members cm ON cm.conversation_id = c.id
+       WHERE c.id = $1 AND c.company_id = $2 AND cm.user_id = $3
+       LIMIT 1`,
+      [conversationId, req.user.companyId, req.user.id]
+    );
 
-/*
-|--------------------------------------------------------------------------
-| CONVERSATIONS
-|--------------------------------------------------------------------------
-*/
+    if (!result.rows[0]) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this conversation.",
+      });
+    }
 
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
 
-/*
-|--------------------------------------------------------------------------
-| Create conversation
-|--------------------------------------------------------------------------
-|
-| POST /api/messages/conversations
-|
-|--------------------------------------------------------------------------
-*/
+router.post("/conversations", createConversationController);
+router.get("/conversations", getUserConversationsController);
+router.get("/unread-count", getUnreadMessageCountController);
+router.get("/conversations/:conversationId", getConversationController);
+router.get("/conversations/:conversationId/messages", getConversationMessagesController);
 
+// Upload first, then send the returned storage key as attachmentUrl.
+// The key is intentionally not a public URL; media access is signed below.
 router.post(
-  "/conversations",
-  createConversationController
+  "/conversations/:conversationId/attachments",
+  requireConversationMember,
+  messageMediaUpload.single("file"),
+  handleMessageUploadError,
+  async (req, res, next) => {
+    try {
+      const media = await uploadMessageMedia(req.file, {
+        companyId: req.user.companyId,
+        conversationId: req.params.conversationId,
+        userId: req.user.id,
+      });
+
+      return res.status(201).json({ success: true, data: media });
+    } catch (error) {
+      next(error);
+    }
+  }
 );
 
-
-/*
-|--------------------------------------------------------------------------
-| Get current user's conversations
-|--------------------------------------------------------------------------
-|
-| GET /api/messages/conversations
-|
-|--------------------------------------------------------------------------
-*/
-
+// Resolve a private attachment key to a short-lived signed R2 URL.
 router.get(
-  "/conversations",
-  getUserConversationsController
+  "/conversations/:conversationId/attachments/url",
+  requireConversationMember,
+  async (req, res, next) => {
+    try {
+      const key = String(req.query.key || "");
+      const expectedPrefix = `sitevoxa/${req.user.companyId}/messages/${req.params.conversationId}/`;
+      if (!key.startsWith(expectedPrefix)) {
+        return res.status(403).json({ success: false, message: "Invalid message attachment." });
+      }
+
+      const url = await getMessageMediaUrl(key);
+      return res.json({ success: true, data: { url } });
+    } catch (error) {
+      next(error);
+    }
+  }
 );
 
-
-/*
-|--------------------------------------------------------------------------
-| Get unread message count
-|--------------------------------------------------------------------------
-|
-| GET /api/messages/unread-count
-|
-| IMPORTANT:
-| This route must come before:
-|
-| GET /conversations/:conversationId
-|
-| otherwise "unread-count" could potentially be interpreted as a
-| conversation ID.
-|
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/unread-count",
-  getUnreadMessageCountController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Get single conversation
-|--------------------------------------------------------------------------
-|
-| GET /api/messages/conversations/:conversationId
-|
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/conversations/:conversationId",
-  getConversationController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| CONVERSATION MESSAGES
-|--------------------------------------------------------------------------
-*/
-
-
-/*
-|--------------------------------------------------------------------------
-| Get messages
-|--------------------------------------------------------------------------
-|
-| GET /api/messages/conversations/:conversationId/messages
-|
-| Optional:
-|
-| ?limit=50
-| ?before=<messageId>
-|
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/conversations/:conversationId/messages",
-  getConversationMessagesController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Send message
-|--------------------------------------------------------------------------
-|
-| POST /api/messages/conversations/:conversationId/messages
-|
-|--------------------------------------------------------------------------
-*/
-
-router.post(
-  "/conversations/:conversationId/messages",
-  createMessageController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| MARK CONVERSATION AS READ
-|--------------------------------------------------------------------------
-|
-| PATCH /api/messages/conversations/:conversationId/read
-|
-|--------------------------------------------------------------------------
-*/
-
-router.patch(
-  "/conversations/:conversationId/read",
-  markConversationAsReadController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| CONVERSATION MEMBERS
-|--------------------------------------------------------------------------
-*/
-
-
-/*
-|--------------------------------------------------------------------------
-| Get conversation members
-|--------------------------------------------------------------------------
-|
-| GET /api/messages/conversations/:conversationId/members
-|
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/conversations/:conversationId/members",
-  getConversationMembersController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Add conversation member
-|--------------------------------------------------------------------------
-|
-| POST /api/messages/conversations/:conversationId/members
-|
-| Body:
-|
-| {
-|   "userId": "uuid"
-| }
-|
-|--------------------------------------------------------------------------
-*/
-
-router.post(
-  "/conversations/:conversationId/members",
-  addConversationMemberController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Remove conversation member
-|--------------------------------------------------------------------------
-|
-| DELETE /api/messages/conversations/:conversationId/members/:userId
-|
-|--------------------------------------------------------------------------
-*/
-
-router.delete(
-  "/conversations/:conversationId/members/:userId",
-  removeConversationMemberController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| INDIVIDUAL MESSAGES
-|--------------------------------------------------------------------------
-*/
-
-
-/*
-|--------------------------------------------------------------------------
-| Edit message
-|--------------------------------------------------------------------------
-|
-| PATCH /api/messages/:messageId
-|
-|--------------------------------------------------------------------------
-*/
-
-router.patch(
-  "/:messageId",
-  updateMessageController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Delete message
-|--------------------------------------------------------------------------
-|
-| DELETE /api/messages/:messageId
-|
-|--------------------------------------------------------------------------
-*/
-
-router.delete(
-  "/:messageId",
-  deleteMessageController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| EXPORT
-|--------------------------------------------------------------------------
-*/
+router.post("/conversations/:conversationId/messages", createMessageController);
+router.patch("/conversations/:conversationId/read", markConversationAsReadController);
+router.get("/conversations/:conversationId/members", getConversationMembersController);
+router.post("/conversations/:conversationId/members", addConversationMemberController);
+router.delete("/conversations/:conversationId/members/:userId", removeConversationMemberController);
+router.patch("/:messageId", updateMessageController);
+router.delete("/:messageId", deleteMessageController);
 
 export default router;
