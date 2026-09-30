@@ -1,5 +1,4 @@
 import express from "express";
-
 import {
   createNotificationController,
   getNotificationsController,
@@ -9,58 +8,26 @@ import {
   markAllNotificationsAsReadController,
   deleteNotificationController,
 } from "../controllers/notificationController.js";
-
-import { authenticate } from "../middleware/authMiddleware.js";
+import { authenticate, authorize } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
-
 router.use(authenticate);
 
-/*
- * Notifications
- */
-router.get(
-  "/notifications",
-  getNotificationsController
-);
+// Every user may read and manage only their own notifications; the service
+// layer receives both companyId and userId for those operations.
+router.get("/notifications", getNotificationsController);
+router.get("/notifications/unread-count", getUnreadNotificationCountController);
+router.patch("/notifications/read-all", markAllNotificationsAsReadController);
+router.get("/notifications/:notificationId", getNotificationByIdController);
+router.patch("/notifications/:notificationId/read", markNotificationAsReadController);
+router.delete("/notifications/:notificationId", deleteNotificationController);
 
+// Ad-hoc notification creation is a management operation. Normal application
+// notifications should continue to be created internally by server services.
 router.post(
   "/notifications",
+  authorize("owner", "admin", "project_manager"),
   createNotificationController
-);
-
-/*
- * Unread count
- */
-router.get(
-  "/notifications/unread-count",
-  getUnreadNotificationCountController
-);
-
-/*
- * Mark all as read
- */
-router.patch(
-  "/notifications/read-all",
-  markAllNotificationsAsReadController
-);
-
-/*
- * Single notification
- */
-router.get(
-  "/notifications/:notificationId",
-  getNotificationByIdController
-);
-
-router.patch(
-  "/notifications/:notificationId/read",
-  markNotificationAsReadController
-);
-
-router.delete(
-  "/notifications/:notificationId",
-  deleteNotificationController
 );
 
 export default router;
