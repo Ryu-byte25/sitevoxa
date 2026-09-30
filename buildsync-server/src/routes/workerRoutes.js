@@ -1,5 +1,4 @@
 import express from "express";
-
 import {
   getWorkersController,
   getWorkerSummaryController,
@@ -9,121 +8,19 @@ import {
   updateWorkerController,
   deleteWorkerController,
 } from "../controllers/workerController.js";
+import { authenticate, authorize } from "../middleware/authMiddleware.js";
 
-import {
-  authenticate,
-} from "../middleware/authMiddleware.js";
+const router = express.Router();
+router.use(authenticate);
 
-
-const router =
-  express.Router();
-
-
-/*
-|--------------------------------------------------------------------------
-| WORKER ROUTES
-|--------------------------------------------------------------------------
-|
-| All worker endpoints require an authenticated SiteVoxa user.
-|
-|--------------------------------------------------------------------------
-*/
-
-
-/*
-|--------------------------------------------------------------------------
-| SUMMARY
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/summary",
-  authenticate,
-  getWorkerSummaryController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| AVAILABLE COMPANY MEMBERS
-|--------------------------------------------------------------------------
-|
-| Must appear BEFORE /:workerId so "available-members" is not interpreted
-| as a worker UUID.
-|
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/available-members",
-  authenticate,
-  getAvailableWorkerMembersController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| WORKERS
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/",
-  authenticate,
-  getWorkersController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| SINGLE WORKER
-|--------------------------------------------------------------------------
-*/
-
-router.get(
-  "/:workerId",
-  authenticate,
-  getWorkerController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| CREATE
-|--------------------------------------------------------------------------
-*/
-
-router.post(
-  "/",
-  authenticate,
-  createWorkerController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| UPDATE
-|--------------------------------------------------------------------------
-*/
-
-router.patch(
-  "/:workerId",
-  authenticate,
-  updateWorkerController
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| DELETE
-|--------------------------------------------------------------------------
-*/
-
-router.delete(
-  "/:workerId",
-  authenticate,
-  deleteWorkerController
-);
-
+// Directory visibility is available to operational company roles. Worker
+// mutations are management actions and are deliberately more restrictive.
+router.get("/summary", authorize("owner", "admin", "project_manager", "site_engineer"), getWorkerSummaryController);
+router.get("/available-members", authorize("owner", "admin", "project_manager"), getAvailableWorkerMembersController);
+router.get("/", authorize("owner", "admin", "project_manager", "site_engineer"), getWorkersController);
+router.get("/:workerId", authorize("owner", "admin", "project_manager", "site_engineer"), getWorkerController);
+router.post("/", authorize("owner", "admin", "project_manager"), createWorkerController);
+router.patch("/:workerId", authorize("owner", "admin", "project_manager"), updateWorkerController);
+router.delete("/:workerId", authorize("owner", "admin"), deleteWorkerController);
 
 export default router;
