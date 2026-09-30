@@ -7,93 +7,37 @@ import {
   remove,
 } from "../controllers/projectMemberController.js";
 
-import {
-  authenticate,
-  authorizeProject,
-} from "../middleware/authMiddleware.js";
+import { authenticate } from "../middleware/authMiddleware.js";
+import { authorizeProjectAccess } from "../middleware/projectAccessMiddleware.js";
 
 const router = express.Router();
 
-/*
-|--------------------------------------------------------------------------
-| Authentication
-|--------------------------------------------------------------------------
-|
-| Every project-member route requires an authenticated user.
-|
-*/
-
 router.use(authenticate);
 
-/*
-|--------------------------------------------------------------------------
-| LIST PROJECT MEMBERS
-|--------------------------------------------------------------------------
-|
-| Any member assigned to the project can view the project team.
-|
-| Company owners/admins automatically have access through
-| authorizeProject().
-|
-*/
-
+// Any user with access to the project can view its team.
 router.get(
   "/:projectId/members",
-  authorizeProject(),
+  authorizeProjectAccess(),
   list
 );
 
-/*
-|--------------------------------------------------------------------------
-| ADD PROJECT MEMBER
-|--------------------------------------------------------------------------
-|
-| Only project managers assigned to the project, plus
-| company owners/admins, can add members.
-|
-*/
-
+// Project managers assigned directly or through project_members,
+// plus company owners/admins, can manage the project team.
 router.post(
   "/:projectId/members",
-  authorizeProject(
-    "project_manager"
-  ),
+  authorizeProjectAccess("project_manager"),
   add
 );
 
-/*
-|--------------------------------------------------------------------------
-| UPDATE PROJECT MEMBER
-|--------------------------------------------------------------------------
-|
-| Only project managers assigned to the project, plus
-| company owners/admins, can change project roles.
-|
-*/
-
 router.patch(
   "/:projectId/members/:memberId",
-  authorizeProject(
-    "project_manager"
-  ),
+  authorizeProjectAccess("project_manager"),
   update
 );
 
-/*
-|--------------------------------------------------------------------------
-| REMOVE PROJECT MEMBER
-|--------------------------------------------------------------------------
-|
-| Only project managers assigned to the project, plus
-| company owners/admins, can remove members.
-|
-*/
-
 router.delete(
   "/:projectId/members/:memberId",
-  authorizeProject(
-    "project_manager"
-  ),
+  authorizeProjectAccess("project_manager"),
   remove
 );
 
