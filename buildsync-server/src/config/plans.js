@@ -8,8 +8,8 @@ export const SITEVOXA_PLANS = Object.freeze({
     prices: Object.freeze({
       nigeria: Object.freeze({
         currency: "NGN",
-        monthly: 399000,
-        annual: 3990000,
+        monthly: 40000,
+        annual: 400000,
       }),
       international: Object.freeze({
         currency: "USD",
@@ -25,8 +25,8 @@ export const SITEVOXA_PLANS = Object.freeze({
     prices: Object.freeze({
       nigeria: Object.freeze({
         currency: "NGN",
-        monthly: 799000,
-        annual: 7990000,
+        monthly: 80000,
+        annual: 800000,
       }),
       international: Object.freeze({
         currency: "USD",
@@ -42,8 +42,8 @@ export const SITEVOXA_PLANS = Object.freeze({
     prices: Object.freeze({
       nigeria: Object.freeze({
         currency: "NGN",
-        monthly: 1499000,
-        annual: 14990000,
+        monthly: 150000,
+        annual: 1500000,
       }),
       international: Object.freeze({
         currency: "USD",
