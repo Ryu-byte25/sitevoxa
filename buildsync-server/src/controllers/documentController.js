@@ -1,1585 +1,199 @@
-
 import { randomUUID } from "crypto";
-
 import pool from "../config/database.js";
+import { uploadDocumentToR2, generateDocumentSignedUrl, deleteDocumentFromR2 } from "../services/r2Service.js";
 
-import {
-  uploadDocumentToR2,
-  generateDocumentSignedUrl,
-  deleteDocumentFromR2,
-} from "../services/r2Service.js";
+function getCompanyId(req) { return req.user?.companyId || req.user?.company_id || null; }
+function getUserId(req) { return req.user?.id || null; }
+function role(req) { return String(req.user?.role || "").trim().toLowerCase(); }
+function companyWide(req) { return ["owner", "admin"].includes(role(req)); }
+function normalizeNullableString(value) { if (value === undefined || value === null) return null; const v = String(value).trim(); return v || null; }
+function normalizeDocumentName(name, fallback) { const v = name == null ? "" : String(name).trim(); return v || fallback; }
+function sendError(res, error, fallbackMessage) { console.error(fallbackMessage, error); const statusCode = Number(error?.statusCode) >= 400 && Number(error?.statusCode) < 600 ? Number(error.statusCode) : 500; return res.status(statusCode).json({ success: false, message: error?.message || fallbackMessage }); }
 
-
-/*
-|--------------------------------------------------------------------------
-| HELPERS
-|--------------------------------------------------------------------------
-*/
-
-function getCompanyId(req) {
-  return (
-    req.user?.companyId ||
-    req.user?.company_id ||
-    null
-  );
-}
-
-
-function getUserId(req) {
-  return req.user?.id || null;
-}
-
-
-function sendError(
-  res,
-  error,
-  fallbackMessage
-) {
-  console.error(
-    fallbackMessage,
-    error
-  );
-
-  const statusCode =
-    Number(error?.statusCode) >= 400 &&
-    Number(error?.statusCode) < 600
-      ? Number(error.statusCode)
-      : 500;
-
-  return res.status(statusCode).json({
-    success: false,
-    message:
-      error?.message ||
-      fallbackMessage,
-  });
-}
-
-
-function normalizeNullableString(value) {
-  if (
-    value === undefined ||
-    value === null
-  ) {
-    return null;
-  }
-
-  const normalized =
-    String(value).trim();
-
-  return normalized || null;
-}
-
-
-function normalizeDocumentName(
-  name,
-  fallback
-) {
-  const normalized =
-    name === undefined ||
-    name === null
-      ? ""
-      : String(name).trim();
-
-  return (
-    normalized ||
-    fallback
-  );
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| VERIFY PROJECT OWNERSHIP
-|--------------------------------------------------------------------------
-*/
-
-async function verifyProjectOwnership(
-  projectId,
-  companyId
-) {
-  if (
-    !projectId ||
-    !companyId
-  ) {
-    return false;
-  }
-
-  const result =
-    await pool.query(
-      `
-        SELECT id
-        FROM projects
-        WHERE id = $1
-          AND company_id = $2
-        LIMIT 1
-      `,
-      [
-        projectId,
-        companyId,
-      ]
-    );
-
+async function verifyProjectOwnership(projectId, companyId) {
+  if (!projectId || !companyId) return false;
+  const result = await pool.query("SELECT id FROM projects WHERE id = $1 AND company_id = $2 LIMIT 1", [projectId, companyId]);
   return result.rowCount > 0;
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| FIND DOCUMENT
-|--------------------------------------------------------------------------
-|
-| Every document lookup is scoped to the authenticated company.
-|
-|--------------------------------------------------------------------------
-*/
-
-async function findDocument(
-  documentId,
-  companyId
-) {
-  const result =
-    await pool.query(
-      `
-        SELECT
-          d.id,
-          d.company_id,
-          d.project_id,
-
-          d.name,
-          d.file_name,
-          d.description,
-          d.document_type,
-
-          d.file_url,
-
-          d.file_size,
-          d.mime_type,
-
-          d.storage_provider,
-          d.storage_key,
-
-          d.uploaded_by,
-
-          d.version,
-
-          d.created_at,
-          d.updated_at,
-
-          p.name AS project_name,
-          p.project_code,
-
-          u.first_name AS uploader_first_name,
-          u.last_name AS uploader_last_name,
-          u.email AS uploader_email
-
-        FROM documents d
-
-        LEFT JOIN projects p
-          ON p.id = d.project_id
-
-        LEFT JOIN users u
-          ON u.id = d.uploaded_by
-
-        WHERE d.id = $1
-          AND d.company_id = $2
-
-        LIMIT 1
-      `,
-      [
-        documentId,
-        companyId,
-      ]
-    );
-
-  return (
-    result.rows[0] ||
-    null
+async function canAccessProject(req, projectId) {
+  if (!projectId) return true;
+  if (companyWide(req)) return true;
+  const result = await pool.query(
+    `SELECT 1 FROM projects p
+     WHERE p.id = $1 AND p.company_id = $2
+       AND (p.manager_id = $3 OR p.client_id = $3 OR EXISTS (
+         SELECT 1 FROM project_members pm
+         INNER JOIN company_members cm ON cm.id = pm.company_member_id
+         WHERE pm.project_id = p.id AND cm.company_id = p.company_id AND cm.user_id = $3
+       )) LIMIT 1`,
+    [projectId, getCompanyId(req), getUserId(req)]
   );
+  return Boolean(result.rows[0]);
 }
 
+async function findDocument(documentId, companyId) {
+  const result = await pool.query(
+    `SELECT d.*, p.name AS project_name, p.project_code,
+            u.first_name AS uploader_first_name, u.last_name AS uploader_last_name, u.email AS uploader_email
+     FROM documents d
+     LEFT JOIN projects p ON p.id = d.project_id
+     LEFT JOIN users u ON u.id = d.uploaded_by
+     WHERE d.id = $1 AND d.company_id = $2 LIMIT 1`,
+    [documentId, companyId]
+  );
+  return result.rows[0] || null;
+}
 
-/*
-|--------------------------------------------------------------------------
-| CREATE DOCUMENT RECORD
-|--------------------------------------------------------------------------
-*/
-
-export async function createDocumentController(
-  req,
-  res
-) {
-  try {
-    const companyId =
-      getCompanyId(req);
-
-    const userId =
-      getUserId(req);
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Authenticated user could not be identified.",
-      });
-    }
-
-    const {
-      projectId,
-      name,
-      fileName,
-      file_name,
-      description,
-      documentType,
-      document_type,
-      fileSize,
-      file_size,
-      mimeType,
-      mime_type,
-      storageProvider,
-      storage_provider,
-      storageKey,
-      storage_key,
-      fileUrl,
-      file_url,
-    } = req.body || {};
-
-
-    const normalizedProjectId =
-      normalizeNullableString(
-        projectId
-      );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | VERIFY PROJECT
-    |--------------------------------------------------------------------------
-    */
-
-    if (normalizedProjectId) {
-      const projectExists =
-        await verifyProjectOwnership(
-          normalizedProjectId,
-          companyId
-        );
-
-      if (!projectExists) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "Project not found.",
-        });
-      }
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | NORMALIZE STORAGE KEY
-    |--------------------------------------------------------------------------
-    */
-
-    const normalizedStorageKey =
-      normalizeNullableString(
-        storageKey ||
-        storage_key ||
-        fileUrl ||
-        file_url
-      );
-
-
-    if (!normalizedStorageKey) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "R2 storage key is required.",
-      });
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | GENERATE DOCUMENT ID
-    |--------------------------------------------------------------------------
-    */
-
-    const documentId =
-      randomUUID();
-
-
-    const normalizedFileName =
-      normalizeNullableString(
-        fileName ||
-        file_name
-      );
-
-
-    const normalizedName =
-      normalizeDocumentName(
-        name,
-        normalizedFileName ||
-          "Untitled document"
-      );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | R2 IS PRIVATE
-    |--------------------------------------------------------------------------
-    |
-    | Never store a signed URL in file_url.
-    |
-    | The storage key is stored instead.
-    |
-    |--------------------------------------------------------------------------
-    */
-
-    const normalizedFileUrl =
-      normalizedStorageKey;
-
-
-    const result =
-      await pool.query(
-        `
-          INSERT INTO documents (
-            id,
-            company_id,
-            project_id,
-            name,
-            file_name,
-            description,
-            document_type,
-            file_url,
-            file_size,
-            mime_type,
-            storage_provider,
-            storage_key,
-            uploaded_by
-          )
-
-          VALUES (
-            $1,
-            $2,
-            $3,
-            $4,
-            $5,
-            $6,
-            $7,
-            $8,
-            $9,
-            $10,
-            $11,
-            $12,
-            $13
-          )
-
-          RETURNING *
-        `,
-        [
-          documentId,
-          companyId,
-          normalizedProjectId,
-          normalizedName,
-          normalizedFileName,
-          normalizeNullableString(
-            description
-          ),
-          normalizeNullableString(
-            documentType ||
-            document_type
-          ) || "other",
-          normalizedFileUrl,
-          fileSize ||
-            file_size ||
-            null,
-          normalizeNullableString(
-            mimeType ||
-            mime_type
-          ),
-          normalizeNullableString(
-            storageProvider ||
-            storage_provider
-          ) || "r2",
-          normalizedStorageKey,
-          userId,
-        ]
-      );
-
-
-    return res.status(201).json({
-      success: true,
-      data: result.rows[0],
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to create document."
-    );
+async function accessibleDocument(req, documentId) {
+  const document = await findDocument(documentId, getCompanyId(req));
+  if (!document) return null;
+  if (document.project_id && !(await canAccessProject(req, document.project_id))) {
+    const error = new Error("You do not have access to this document.");
+    error.statusCode = 403;
+    throw error;
   }
+  return document;
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| UPLOAD DOCUMENT
-|--------------------------------------------------------------------------
-|
-| Browser
-|   ↓
-| SiteVoxa API
-|   ↓
-| Multer memoryStorage
-|   ↓
-| Cloudflare R2
-|   ↓
-| PostgreSQL
-|
-|--------------------------------------------------------------------------
-*/
-
-export async function uploadDocumentController(
-  req,
-  res
-) {
-  let uploadedR2Object = null;
-
+export async function createDocumentController(req, res) {
   try {
-    const companyId =
-      getCompanyId(req);
-
-    const userId =
-      getUserId(req);
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
+    const companyId = getCompanyId(req), userId = getUserId(req);
+    if (!companyId || !userId) return res.status(401).json({ success: false, message: "Authenticated company and user are required." });
+    const b = req.body || {};
+    const projectId = normalizeNullableString(b.projectId);
+    if (projectId) {
+      if (!(await verifyProjectOwnership(projectId, companyId))) return res.status(404).json({ success: false, message: "Project not found." });
+      if (!(await canAccessProject(req, projectId))) return res.status(403).json({ success: false, message: "You do not have access to this project." });
     }
+    const storageKey = normalizeNullableString(b.storageKey || b.storage_key || b.fileUrl || b.file_url);
+    if (!storageKey) return res.status(400).json({ success: false, message: "R2 storage key is required." });
+    const fileName = normalizeNullableString(b.fileName || b.file_name);
+    const result = await pool.query(
+      `INSERT INTO documents (id,company_id,project_id,name,file_name,description,document_type,file_url,file_size,mime_type,storage_provider,storage_key,uploaded_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [randomUUID(), companyId, projectId, normalizeDocumentName(b.name, fileName || "Untitled document"), fileName,
+       normalizeNullableString(b.description), normalizeNullableString(b.documentType || b.document_type) || "other", storageKey,
+       b.fileSize || b.file_size || null, normalizeNullableString(b.mimeType || b.mime_type), normalizeNullableString(b.storageProvider || b.storage_provider) || "r2", storageKey, userId]
+    );
+    return res.status(201).json({ success: true, data: result.rows[0] });
+  } catch (error) { return sendError(res, error, "Unable to create document."); }
+}
 
-
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Authenticated user could not be identified.",
-      });
+export async function uploadDocumentController(req, res) {
+  let uploadedR2Object = null;
+  try {
+    const companyId = getCompanyId(req), userId = getUserId(req);
+    if (!companyId || !userId) return res.status(401).json({ success: false, message: "Authenticated company and user are required." });
+    if (!req.file) return res.status(400).json({ success: false, message: "Please select a document to upload." });
+    const { projectId: rawProjectId, name, description, documentType } = req.body || {};
+    const projectId = normalizeNullableString(rawProjectId);
+    if (projectId) {
+      if (!(await verifyProjectOwnership(projectId, companyId))) return res.status(404).json({ success: false, message: "The selected project was not found." });
+      if (!(await canAccessProject(req, projectId))) return res.status(403).json({ success: false, message: "You do not have access to this project." });
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | MULTER FILE
-    |--------------------------------------------------------------------------
-    */
-
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Please select a document to upload.",
-      });
-    }
-
-
-    const {
-      projectId,
-      name,
-      description,
-      documentType,
-    } = req.body || {};
-
-
-    const normalizedProjectId =
-      normalizeNullableString(
-        projectId
-      );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | VERIFY PROJECT
-    |--------------------------------------------------------------------------
-    */
-
-    if (normalizedProjectId) {
-      const projectExists =
-        await verifyProjectOwnership(
-          normalizedProjectId,
-          companyId
-        );
-
-      if (!projectExists) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "The selected project was not found.",
-        });
-      }
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | GENERATE DOCUMENT UUID
-    |--------------------------------------------------------------------------
-    */
-
-    const documentId =
-      randomUUID();
-
-
-    const documentName =
-      normalizeDocumentName(
-        name,
-        req.file.originalname
-      );
-
-
-    const normalizedDescription =
-      normalizeNullableString(
-        description
-      );
-
-
-    const normalizedDocumentType =
-      normalizeNullableString(
-        documentType
-      ) || "other";
-
-
-    const fileName =
-      req.file.originalname;
-
-
-    const mimeType =
-      req.file.mimetype ||
-      "application/octet-stream";
-
-
-    const fileSize =
-      req.file.size ||
-      req.file.buffer?.length ||
-      null;
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | UPLOAD TO R2
-    |--------------------------------------------------------------------------
-    */
-
-    uploadedR2Object =
-      await uploadDocumentToR2(
-        req.file,
-        {
-          companyId,
-          projectId:
-            normalizedProjectId,
-          documentId,
-        }
-      );
-
-
-    if (
-      !uploadedR2Object?.key
-    ) {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Cloudflare R2 did not return a storage key.",
-      });
-    }
-
-
-    const storageKey =
-      uploadedR2Object.key;
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | SAVE DATABASE RECORD
-    |--------------------------------------------------------------------------
-    */
-
+    const documentId = randomUUID();
+    uploadedR2Object = await uploadDocumentToR2(req.file, { companyId, projectId, documentId });
+    if (!uploadedR2Object?.key) return res.status(500).json({ success: false, message: "Cloudflare R2 did not return a storage key." });
+    const storageKey = uploadedR2Object.key;
     try {
-      const result =
-        await pool.query(
-          `
-            INSERT INTO documents (
-              id,
-              company_id,
-              project_id,
-              name,
-              file_name,
-              description,
-              document_type,
-              file_url,
-              file_size,
-              mime_type,
-              storage_provider,
-              storage_key,
-              uploaded_by
-            )
-
-            VALUES (
-              $1,
-              $2,
-              $3,
-              $4,
-              $5,
-              $6,
-              $7,
-              $8,
-              $9,
-              $10,
-              $11,
-              $12,
-              $13
-            )
-
-            RETURNING *
-          `,
-          [
-            documentId,
-            companyId,
-            normalizedProjectId,
-            documentName,
-            fileName,
-            normalizedDescription,
-            normalizedDocumentType,
-            storageKey,
-            fileSize,
-            mimeType,
-            "r2",
-            storageKey,
-            userId,
-          ]
-        );
-
-
-      return res.status(201).json({
-        success: true,
-        data:
-          result.rows[0],
-      });
+      const result = await pool.query(
+        `INSERT INTO documents (id,company_id,project_id,name,file_name,description,document_type,file_url,file_size,mime_type,storage_provider,storage_key,uploaded_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'r2',$11,$12) RETURNING *`,
+        [documentId, companyId, projectId, normalizeDocumentName(name, req.file.originalname), req.file.originalname,
+         normalizeNullableString(description), normalizeNullableString(documentType) || "other", storageKey,
+         req.file.size || req.file.buffer?.length || null, req.file.mimetype || "application/octet-stream", storageKey, userId]
+      );
+      return res.status(201).json({ success: true, data: result.rows[0] });
     } catch (databaseError) {
-      /*
-      |--------------------------------------------------------------------------
-      | R2 CLEANUP
-      |--------------------------------------------------------------------------
-      */
-
-      if (
-        uploadedR2Object?.key
-      ) {
-        try {
-          await deleteDocumentFromR2(
-            uploadedR2Object.key
-          );
-        } catch (cleanupError) {
-          console.error(
-            "Failed to clean up R2 object after database failure:",
-            cleanupError
-          );
-        }
-      }
-
+      try { await deleteDocumentFromR2(storageKey); } catch (cleanupError) { console.error("R2 cleanup failed:", cleanupError); }
       throw databaseError;
     }
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to upload document."
-    );
-  }
+  } catch (error) { return sendError(res, error, "Unable to upload document."); }
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| GET ALL COMPANY DOCUMENTS
-|--------------------------------------------------------------------------
-*/
-
-export async function getDocumentsController(
-  req,
-  res
-) {
+export async function getDocumentsController(req, res) {
   try {
-    const companyId =
-      getCompanyId(req);
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const {
-      projectId,
-      documentType,
-    } = req.query || {};
-
-
-    const values = [
-      companyId,
-    ];
-
-
-    const conditions = [
-      "d.company_id = $1",
-    ];
-
-
-    if (projectId) {
-      values.push(projectId);
-
-      conditions.push(
-        `d.project_id = $${values.length}`
-      );
-    }
-
-
-    if (documentType) {
-      values.push(documentType);
-
-      conditions.push(
-        `d.document_type = $${values.length}`
-      );
-    }
-
-
-    const result =
-      await pool.query(
-        `
-          SELECT
-            d.id,
-            d.company_id,
-            d.project_id,
-
-            d.name,
-            d.file_name,
-            d.description,
-            d.document_type,
-
-            d.file_url,
-
-            d.file_size,
-            d.mime_type,
-
-            d.storage_provider,
-            d.storage_key,
-
-            d.uploaded_by,
-
-            d.version,
-
-            d.created_at,
-            d.updated_at,
-
-            p.name AS project_name,
-            p.project_code,
-
-            u.first_name AS uploader_first_name,
-            u.last_name AS uploader_last_name,
-            u.email AS uploader_email
-
-          FROM documents d
-
-          LEFT JOIN projects p
-            ON p.id = d.project_id
-
-          LEFT JOIN users u
-            ON u.id = d.uploaded_by
-
-          WHERE ${conditions.join(
-            " AND "
-          )}
-
-          ORDER BY
-            d.created_at DESC
-        `,
-        values
-      );
-
-
-    return res.json({
-      success: true,
-      data:
-        result.rows,
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to retrieve documents."
-    );
-  }
+    const companyId = getCompanyId(req);
+    if (!companyId) return res.status(401).json({ success: false, message: "Your company could not be identified." });
+    const values = [companyId], conditions = ["d.company_id = $1"];
+    if (req.query.projectId) { values.push(req.query.projectId); conditions.push(`d.project_id = $${values.length}`); }
+    if (req.query.documentType) { values.push(req.query.documentType); conditions.push(`d.document_type = $${values.length}`); }
+    const result = await pool.query(
+      `SELECT d.*, p.name AS project_name, p.project_code, u.first_name AS uploader_first_name, u.last_name AS uploader_last_name, u.email AS uploader_email
+       FROM documents d LEFT JOIN projects p ON p.id=d.project_id LEFT JOIN users u ON u.id=d.uploaded_by
+       WHERE ${conditions.join(" AND ")} ORDER BY d.created_at DESC`, values);
+    if (companyWide(req)) return res.json({ success: true, data: result.rows });
+    const accessible = [];
+    for (const document of result.rows) if (!document.project_id || (await canAccessProject(req, document.project_id))) accessible.push(document);
+    return res.json({ success: true, data: accessible });
+  } catch (error) { return sendError(res, error, "Unable to retrieve documents."); }
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| GET PROJECT DOCUMENTS
-|--------------------------------------------------------------------------
-*/
-
-export async function getProjectDocumentsController(
-  req,
-  res
-) {
+export async function getProjectDocumentsController(req, res) {
   try {
-    const companyId =
-      getCompanyId(req);
-
-    const {
-      projectId,
-    } = req.params;
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const projectExists =
-      await verifyProjectOwnership(
-        projectId,
-        companyId
-      );
-
-
-    if (!projectExists) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Project not found.",
-      });
-    }
-
-
-    const result =
-      await pool.query(
-        `
-          SELECT
-            d.id,
-            d.company_id,
-            d.project_id,
-
-            d.name,
-            d.file_name,
-            d.description,
-            d.document_type,
-
-            d.file_url,
-
-            d.file_size,
-            d.mime_type,
-
-            d.storage_provider,
-            d.storage_key,
-
-            d.uploaded_by,
-
-            d.version,
-
-            d.created_at,
-            d.updated_at,
-
-            p.name AS project_name,
-            p.project_code,
-
-            u.first_name AS uploader_first_name,
-            u.last_name AS uploader_last_name,
-            u.email AS uploader_email
-
-          FROM documents d
-
-          LEFT JOIN projects p
-            ON p.id = d.project_id
-
-          LEFT JOIN users u
-            ON u.id = d.uploaded_by
-
-          WHERE d.company_id = $1
-            AND d.project_id = $2
-
-          ORDER BY
-            d.created_at DESC
-        `,
-        [
-          companyId,
-          projectId,
-        ]
-      );
-
-
-    return res.json({
-      success: true,
-      data:
-        result.rows,
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to retrieve project documents."
-    );
-  }
+    const companyId = getCompanyId(req), { projectId } = req.params;
+    const result = await pool.query(
+      `SELECT d.*, p.name AS project_name, p.project_code, u.first_name AS uploader_first_name, u.last_name AS uploader_last_name, u.email AS uploader_email
+       FROM documents d LEFT JOIN projects p ON p.id=d.project_id LEFT JOIN users u ON u.id=d.uploaded_by
+       WHERE d.company_id=$1 AND d.project_id=$2 ORDER BY d.created_at DESC`, [companyId, projectId]);
+    return res.json({ success: true, data: result.rows });
+  } catch (error) { return sendError(res, error, "Unable to retrieve project documents."); }
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| GET SINGLE DOCUMENT
-|--------------------------------------------------------------------------
-*/
-
-export async function getDocumentByIdController(
-  req,
-  res
-) {
-  try {
-    const companyId =
-      getCompanyId(req);
-
-    const {
-      documentId,
-    } = req.params;
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const document =
-      await findDocument(
-        documentId,
-        companyId
-      );
-
-
-    if (!document) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    return res.json({
-      success: true,
-      data:
-        document,
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to retrieve document."
-    );
-  }
+export async function getDocumentByIdController(req, res) {
+  try { const document = await accessibleDocument(req, req.params.documentId); if (!document) return res.status(404).json({success:false,message:"Document not found."}); return res.json({success:true,data:document}); }
+  catch(error){ return sendError(res,error,"Unable to retrieve document."); }
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| GENERATE DOCUMENT VIEW URL
-|--------------------------------------------------------------------------
-|
-| THIS IS THE PRIMARY DOCUMENT ACCESS ENDPOINT.
-|
-| Browser
-|   ↓
-| authenticated SiteVoxa API
-|   ↓
-| PostgreSQL company authorization
-|   ↓
-| R2 signed URL
-|   ↓
-| browser retrieves private object
-|
-|--------------------------------------------------------------------------
-*/
-
-export async function getDocumentViewUrlController(
-  req,
-  res
-) {
-  try {
-    const companyId =
-      getCompanyId(req);
-
-    const {
-      documentId,
-    } = req.params;
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const document =
-      await findDocument(
-        documentId,
-        companyId
-      );
-
-
-    if (!document) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    if (
-      document.storage_provider !== "r2"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "This document is not stored in Cloudflare R2.",
-      });
-    }
-
-
-    if (
-      !document.storage_key
-    ) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "This document has no stored R2 object.",
-      });
-    }
-
-
-    const signedUrl =
-      await generateDocumentSignedUrl(
-        document.storage_key,
-        {
-          expiresIn: 3600,
-        }
-      );
-
-
-    const url =
-      typeof signedUrl === "string"
-        ? signedUrl
-        : signedUrl?.url;
-
-
-    if (!url) {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Unable to generate document access URL.",
-      });
-    }
-
-
-    res.setHeader(
-      "Cache-Control",
-      "private, no-store"
-    );
-
-
-    return res.json({
-      success: true,
-
-      data: {
-        url,
-
-        documentId:
-          document.id,
-
-        fileName:
-          document.file_name ||
-          document.name,
-
-        mimeType:
-          document.mime_type ||
-          "application/octet-stream",
-
-        expiresIn:
-          typeof signedUrl === "object"
-            ? signedUrl.expiresIn
-            : 3600,
-
-        expiresAt:
-          typeof signedUrl === "object"
-            ? signedUrl.expiresAt
-            : null,
-      },
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to generate document view URL."
-    );
-  }
+async function signedDocumentResponse(req, res, redirect = false) {
+  const document = await accessibleDocument(req, req.params.documentId);
+  if (!document) return res.status(404).json({success:false,message:"Document not found."});
+  if (document.storage_provider !== "r2" || !document.storage_key) return res.status(404).json({success:false,message:"This document has no stored R2 object."});
+  const signedUrl = await generateDocumentSignedUrl(document.storage_key,{expiresIn:3600});
+  const url = typeof signedUrl === "string" ? signedUrl : signedUrl?.url;
+  if (!url) return res.status(500).json({success:false,message:"Unable to generate document access URL."});
+  res.setHeader("Cache-Control","private, no-store");
+  if (redirect) return res.redirect(302,url);
+  return res.json({success:true,data:{url,documentId:document.id,fileName:document.file_name||document.name,mimeType:document.mime_type||"application/octet-stream",expiresIn:typeof signedUrl==="object"?signedUrl.expiresIn:3600,expiresAt:typeof signedUrl==="object"?signedUrl.expiresAt:null}});
 }
 
+export async function getDocumentViewUrlController(req,res){ try{return await signedDocumentResponse(req,res,false);}catch(error){return sendError(res,error,"Unable to generate document view URL.");} }
+export async function viewDocumentController(req,res){ try{return await signedDocumentResponse(req,res,true);}catch(error){return sendError(res,error,"Unable to open document.");} }
 
-/*
-|--------------------------------------------------------------------------
-| VIEW DOCUMENT
-|--------------------------------------------------------------------------
-|
-| Compatibility endpoint for direct browser navigation.
-|
-| The frontend document viewer should use /view-url instead.
-|
-|--------------------------------------------------------------------------
-*/
-
-export async function viewDocumentController(
-  req,
-  res
-) {
-  try {
-    const companyId =
-      getCompanyId(req);
-
-    const {
-      documentId,
-    } = req.params;
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const document =
-      await findDocument(
-        documentId,
-        companyId
-      );
-
-
-    if (!document) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    if (
-      document.storage_provider !== "r2"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "This document is not stored in Cloudflare R2.",
-      });
-    }
-
-
-    if (
-      !document.storage_key
-    ) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "This document has no stored R2 object.",
-      });
-    }
-
-
-    const signedUrl =
-      await generateDocumentSignedUrl(
-        document.storage_key,
-        {
-          expiresIn: 3600,
-        }
-      );
-
-
-    const url =
-      typeof signedUrl === "string"
-        ? signedUrl
-        : signedUrl?.url;
-
-
-    if (!url) {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Unable to generate document access URL.",
-      });
-    }
-
-
-    res.setHeader(
-      "Cache-Control",
-      "private, no-store"
-    );
-
-
-    return res.redirect(
-      302,
-      url
-    );
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to open document."
-    );
-  }
+export async function updateDocumentController(req,res){
+  try{
+    const companyId=getCompanyId(req), existing=await accessibleDocument(req,req.params.documentId);
+    if(!existing)return res.status(404).json({success:false,message:"Document not found."});
+    const b=req.body||{}; let projectId=existing.project_id;
+    if(b.projectId!==undefined){ projectId=normalizeNullableString(b.projectId); if(projectId && !(await canAccessProject(req,projectId)))return res.status(403).json({success:false,message:"You do not have access to the selected project."}); }
+    const result=await pool.query(`UPDATE documents SET project_id=$1,name=$2,description=$3,document_type=$4,updated_at=NOW() WHERE id=$5 AND company_id=$6 RETURNING *`,[
+      projectId,b.name!==undefined?normalizeDocumentName(b.name,existing.file_name||existing.name):existing.name,
+      b.description!==undefined?normalizeNullableString(b.description):existing.description,
+      b.documentType!==undefined||b.document_type!==undefined?normalizeNullableString(b.documentType||b.document_type)||"other":existing.document_type,
+      req.params.documentId,companyId]);
+    return res.json({success:true,data:result.rows[0]});
+  }catch(error){return sendError(res,error,"Unable to update document.");}
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| UPDATE DOCUMENT
-|--------------------------------------------------------------------------
-*/
-
-export async function updateDocumentController(
-  req,
-  res
-) {
-  try {
-    const companyId =
-      getCompanyId(req);
-
-    const {
-      documentId,
-    } = req.params;
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const existing =
-      await findDocument(
-        documentId,
-        companyId
-      );
-
-
-    if (!existing) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    const {
-      name,
-      description,
-      documentType,
-      document_type,
-      projectId,
-    } = req.body || {};
-
-
-    let effectiveProjectId =
-      existing.project_id;
-
-
-    if (
-      projectId !== undefined
-    ) {
-      effectiveProjectId =
-        normalizeNullableString(
-          projectId
-        );
-
-
-      if (effectiveProjectId) {
-        const projectExists =
-          await verifyProjectOwnership(
-            effectiveProjectId,
-            companyId
-          );
-
-        if (!projectExists) {
-          return res.status(404).json({
-            success: false,
-            message:
-              "The selected project was not found.",
-          });
-        }
-      }
-    }
-
-
-    const effectiveName =
-      name !== undefined
-        ? normalizeDocumentName(
-            name,
-            existing.file_name ||
-              existing.name
-          )
-        : existing.name;
-
-
-    const effectiveDescription =
-      description !== undefined
-        ? normalizeNullableString(
-            description
-          )
-        : existing.description;
-
-
-    const effectiveDocumentType =
-      documentType !== undefined ||
-      document_type !== undefined
-        ? normalizeNullableString(
-            documentType ||
-            document_type
-          ) || "other"
-        : existing.document_type;
-
-
-    const result =
-      await pool.query(
-        `
-          UPDATE documents
-
-          SET
-            project_id = $1,
-            name = $2,
-            description = $3,
-            document_type = $4,
-            updated_at = NOW()
-
-          WHERE id = $5
-            AND company_id = $6
-
-          RETURNING *
-        `,
-        [
-          effectiveProjectId,
-          effectiveName,
-          effectiveDescription,
-          effectiveDocumentType,
-          documentId,
-          companyId,
-        ]
-      );
-
-
-    if (
-      result.rowCount === 0
-    ) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    return res.json({
-      success: true,
-      data:
-        result.rows[0],
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to update document."
-    );
-  }
+export async function deleteDocumentController(req,res){
+  try{
+    const companyId=getCompanyId(req), document=await accessibleDocument(req,req.params.documentId);
+    if(!document)return res.status(404).json({success:false,message:"Document not found."});
+    if(document.storage_key)await deleteDocumentFromR2(document.storage_key);
+    await pool.query("DELETE FROM documents WHERE id=$1 AND company_id=$2",[req.params.documentId,companyId]);
+    return res.json({success:true,message:"Document deleted successfully."});
+  }catch(error){return sendError(res,error,"Unable to delete document.");}
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| DELETE DOCUMENT
-|--------------------------------------------------------------------------
-*/
-
-export async function deleteDocumentController(
-  req,
-  res
-) {
-  try {
-    const companyId =
-      getCompanyId(req);
-
-    const {
-      documentId,
-    } = req.params;
-
-
-    if (!companyId) {
-      return res.status(401).json({
-        success: false,
-        message:
-          "Your company could not be identified.",
-      });
-    }
-
-
-    const document =
-      await findDocument(
-        documentId,
-        companyId
-      );
-
-
-    if (!document) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | DELETE R2 OBJECT
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-      document.storage_key
-    ) {
-      await deleteDocumentFromR2(
-        document.storage_key
-      );
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | DELETE DATABASE RECORD
-    |--------------------------------------------------------------------------
-    */
-
-    const result =
-      await pool.query(
-        `
-          DELETE FROM documents
-
-          WHERE id = $1
-            AND company_id = $2
-        `,
-        [
-          documentId,
-          companyId,
-        ]
-      );
-
-
-    if (
-      result.rowCount === 0
-    ) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "Document not found.",
-      });
-    }
-
-
-    return res.json({
-      success: true,
-      message:
-        "Document deleted successfully.",
-    });
-  } catch (error) {
-    return sendError(
-      res,
-      error,
-      "Unable to delete document."
-    );
-  }
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| COMPATIBILITY ALIASES
-|--------------------------------------------------------------------------
-*/
-
-export const createDocument =
-  createDocumentController;
-
-export const uploadDocument =
-  uploadDocumentController;
-
-export const getDocuments =
-  getDocumentsController;
-
-export const getCompanyDocuments =
-  getDocumentsController;
-
-export const getCompanyDocumentsController =
-  getDocumentsController;
-
-export const getProjectDocuments =
-  getProjectDocumentsController;
-
-export const getDocumentById =
-  getDocumentByIdController;
-
-export const getDocument =
-  getDocumentByIdController;
-
-export const getDocumentViewUrl =
-  getDocumentViewUrlController;
-
-export const updateDocument =
-  updateDocumentController;
-
-export const deleteDocument =
-  deleteDocumentController;
+export const createDocument=createDocumentController;
+export const uploadDocument=uploadDocumentController;
+export const getDocuments=getDocumentsController;
+export const getCompanyDocuments=getDocumentsController;
+export const getCompanyDocumentsController=getDocumentsController;
+export const getProjectDocuments=getProjectDocumentsController;
+export const getDocumentById=getDocumentByIdController;
+export const getDocument=getDocumentByIdController;
+export const getDocumentViewUrl=getDocumentViewUrlController;
+export const updateDocument=updateDocumentController;
+export const deleteDocument=deleteDocumentController;
