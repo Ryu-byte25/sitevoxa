@@ -56,6 +56,25 @@ router.post("/conversations", createConversationController);
 router.get("/conversations", getUserConversationsController);
 router.get("/unread-count", getUnreadMessageCountController);
 router.get("/conversations/:conversationId", getConversationController);
+// Group owners can rename/project-link their group conversations.
+router.patch("/conversations/:conversationId", async (req, res, next) => {
+  try {
+    const { title, projectId } = req.body || {};
+    const result = await pool.query(
+      `UPDATE conversations
+       SET title = COALESCE(NULLIF(TRIM($1), ''), title),
+           project_id = $2,
+           updated_at = NOW()
+       WHERE id = $3 AND company_id = $4 AND created_by = $5 AND is_group = TRUE
+       RETURNING *`,
+      [title ?? "", projectId || null, req.params.conversationId, req.user.companyId, req.user.id]
+    );
+    if (!result.rows[0]) return res.status(403).json({ success: false, message: "Only the group creator can update this group." });
+    return res.json({ success: true, data: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+
 router.get("/conversations/:conversationId/messages", getConversationMessagesController);
 
 // Upload first, then send the returned storage key as attachmentUrl.
