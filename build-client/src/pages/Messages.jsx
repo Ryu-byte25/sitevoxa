@@ -22,11 +22,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import MessageAttachment from "@/components/messages/MessageAttachment";
 import MessageComposerTools from "@/components/messages/MessageComposerTools";
 import {
+  createConversation,
   getConversations,
   getMessages,
   getConversationMembers,
   markConversationAsRead,
 } from "@/services/messageService";
+import { getCompanyMembers } from "@/services/companyService";
 import {
   connectMessageSocket,
   disconnectMessageSocket,
@@ -138,6 +140,13 @@ export default function Messages() {
   const [deletingMessageId, setDeletingMessageId] = useState(null);
   const [socketConnected, setSocketConnected] = useState(isMessageSocketConnected());
   const [error, setError] = useState("");
+  const [showGroupModal, setShowGroupModal] = useState(false);
+  const [groupTitle, setGroupTitle] = useState("");
+  const [directoryMembers, setDirectoryMembers] = useState([]);
+  const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
+  const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupError, setGroupError] = useState("");
 
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -439,6 +448,47 @@ export default function Messages() {
     }
   }, [deletingMessageId, loadConversations]);
 
+  const openGroupModal = useCallback(async () => {
+    setShowGroupModal(true);
+    setGroupTitle("");
+    setSelectedGroupMembers([]);
+    setGroupError("");
+    setLoadingGroupMembers(true);
+    try {
+      const data = await getCompanyMembers();
+      setDirectoryMembers((Array.isArray(data) ? data : []).filter((member) => member?.user_id || member?.userId));
+    } catch (requestError) {
+      setGroupError(requestError?.message || "Unable to load company members.");
+    } finally {
+      setLoadingGroupMembers(false);
+    }
+  }, []);
+
+  const toggleGroupMember = useCallback((userId) => {
+    setSelectedGroupMembers((current) => current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId]);
+  }, []);
+
+  const handleCreateGroup = useCallback(async () => {
+    const title = groupTitle.trim();
+    if (!title) { setGroupError("Group name is required."); return; }
+    if (selectedGroupMembers.length < 1) { setGroupError("Select at least one team member."); return; }
+    setCreatingGroup(true);
+    setGroupError("");
+    try {
+      const conversation = await createConversation({ title, isGroup: true, memberIds: selectedGroupMembers });
+      const id = conversation?.id || conversation?.conversation_id || conversation?.conversationId;
+      if (!id) throw new Error("Group created but no conversation ID was returned.");
+      setShowGroupModal(false);
+      await loadConversations();
+      setSelectedConversationId(id);
+      setShowMobileConversation(true);
+    } catch (requestError) {
+      setGroupError(requestError?.message || "Unable to create group chat.");
+    } finally {
+      setCreatingGroup(false);
+    }
+  }, [groupTitle, selectedGroupMembers, loadConversations]);
+
   return (
     <div className="flex h-[calc(100dvh-7rem)] min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="flex h-full min-h-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -449,7 +499,7 @@ export default function Messages() {
                 <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
                 <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">Stay connected with your team.</p>
               </div>
-              <button type="button" onClick={() => navigate("/directory")} className="ml-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-800" title="New conversation"><Plus size={19} /></button>
+              <button type="button" onClick={openGroupModal} className="ml-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-800" title="Create group chat"><Plus size={19} /></button>
             </div>
             <div className="relative mt-4">
               <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -523,6 +573,18 @@ export default function Messages() {
           </>}
         </main>
       </div>
+
+      {showGroupModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !creatingGroup) setShowGroupModal(false); }}>
+        <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800"><div><h2 className="text-lg font-bold">Create group chat</h2><p className="mt-1 text-xs text-slate-500">Bring your SiteVoxa team into one conversation.</p></div><button type="button" disabled={creatingGroup} onClick={() => setShowGroupModal(false)} className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={18} /></button></div>
+          <div className="space-y-4 p-5">
+            <div><label className="mb-1.5 block text-xs font-semibold">Group name</label><input value={groupTitle} onChange={(e) => setGroupTitle(e.target.value)} placeholder="e.g. Sunrise Estate — Site Team" maxLength={255} className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-950" /></div>
+            <div><div className="mb-2 flex items-center justify-between"><label className="text-xs font-semibold">Members</label><span className="text-[11px] text-slate-500">{selectedGroupMembers.length} selected</span></div><div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">{loadingGroupMembers ? <div className="flex h-32 items-center justify-center"><Loader2 size={20} className="animate-spin" /></div> : directoryMembers.length === 0 ? <div className="p-5 text-center text-sm text-slate-500">No active company members found.</div> : directoryMembers.map((member) => { const id = member.user_id || member.userId; const name = [member.first_name || member.firstName, member.last_name || member.lastName].filter(Boolean).join(" ") || member.email || "Team member"; const selected = selectedGroupMembers.includes(id); return <button key={id} type="button" onClick={() => toggleGroupMember(id)} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">{getInitials(member.first_name || member.firstName, member.last_name || member.lastName, member.email)}</div><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{name}</div><div className="truncate text-xs text-slate-500">{member.role_name || member.role || member.email}</div></div><div className={["flex h-5 w-5 items-center justify-center rounded-md border", selected ? "border-slate-950 bg-slate-950 text-white dark:border-white dark:bg-white dark:text-slate-950" : "border-slate-300 dark:border-slate-600"].join(" ")}>{selected && <Check size={13} />}</div></button>; })}</div></div>
+            {groupError && <div className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:bg-red-950/30 dark:text-red-400"><AlertCircle size={15} className="mt-0.5 shrink-0" />{groupError}</div>}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800"><button type="button" disabled={creatingGroup} onClick={() => setShowGroupModal(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button><button type="button" disabled={creatingGroup || !groupTitle.trim() || selectedGroupMembers.length < 1} onClick={handleCreateGroup} className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-slate-950">{creatingGroup ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />}Create group</button></div>
+        </div>
+      </div>}
     </div>
   );
 }
