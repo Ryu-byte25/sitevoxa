@@ -140,6 +140,7 @@ export default function Messages() {
   const [deletingMessageId, setDeletingMessageId] = useState(null);
   const [socketConnected, setSocketConnected] = useState(isMessageSocketConnected());
   const [error, setError] = useState("");
+  const [showNewConversationMenu, setShowNewConversationMenu] = useState(false);
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [groupTitle, setGroupTitle] = useState("");
   const [directoryMembers, setDirectoryMembers] = useState([]);
@@ -499,7 +500,7 @@ export default function Messages() {
                 <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
                 <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">Stay connected with your team.</p>
               </div>
-              <button type="button" onClick={openGroupModal} className="ml-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-800" title="Create group chat"><Plus size={19} /></button>
+              <div className="relative ml-3"><button type="button" onClick={() => setShowNewConversationMenu((current) => !current)} className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-800" title="New conversation" aria-label="New conversation"><Plus size={19} /></button>{showNewConversationMenu && <><button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Close new conversation menu" onClick={() => setShowNewConversationMenu(false)} /><div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 text-slate-800 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"><button type="button" onClick={() => { setShowNewConversationMenu(false); navigate("/directory"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"><MessageCircle size={17} /><div><div className="text-sm font-semibold">Direct message</div><div className="text-[11px] text-slate-500">Talk with one person</div></div></button><button type="button" onClick={() => { setShowNewConversationMenu(false); openGroupModal(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"><Users size={17} /><div><div className="text-sm font-semibold">Create group</div><div className="text-[11px] text-slate-500">Chat with multiple team members</div></div></button></div></>}</div>
             </div>
             <div className="relative mt-4">
               <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
