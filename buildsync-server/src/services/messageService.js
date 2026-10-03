@@ -1366,7 +1366,7 @@ export async function createMessage({
         [
           conversationId,
           senderId,
-          normalizedMessage,
+          normalizedMessage || "",
           normalizedAttachmentUrl,
           normalizedAttachmentName,
           normalizedAttachmentType,
