@@ -719,6 +719,7 @@ export async function getUserConversations({
         c.is_group,
         c.created_at,
         c.updated_at,
+        $2::uuid AS current_user_id,
 
         p.name AS project_name,
 
