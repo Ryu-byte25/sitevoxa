@@ -138,3 +138,12 @@ export async function getUnreadMessageCount() {
     return Number(response?.data?.data?.unreadCount ?? response?.data?.unreadCount ?? response?.data?.data ?? response?.data ?? 0);
   } catch (error) { throw normalizeError(error, "Unable to load unread message count."); }
 }
+
+
+export async function updateGroupConversation(conversationId, { title, projectId = null }) {
+  if (!conversationId) throw new Error("Conversation ID is required.");
+  try {
+    const response = await api.patch(`/messages/conversations/${conversationId}`, { title, projectId });
+    return response?.data?.data ?? response?.data;
+  } catch (error) { throw normalizeError(error, "Unable to update group."); }
+}
