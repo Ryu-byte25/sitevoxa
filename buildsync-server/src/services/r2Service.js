@@ -533,6 +533,17 @@ export async function checkR2Connection() {
 }
 
 
+export function buildProjectImageStorageKey({ companyId, projectId, fileName }) {
+  if (!companyId || !projectId) { const error=new Error("Company ID and project ID are required for project images."); error.statusCode=400; throw error; }
+  return ["sitevoxa",String(companyId).trim(),"projects",String(projectId).trim(),"finished-product",sanitizeFileName(fileName||"finished-project-image")].join("/");
+}
+export async function uploadProjectImageToR2(file,{companyId,projectId}={}){
+  if(!file?.buffer){const error=new Error("No project image was provided.");error.statusCode=400;throw error;}
+  const key=buildProjectImageStorageKey({companyId,projectId,fileName:file.originalname});
+  const result=await r2Client.send(new PutObjectCommand({Bucket:R2_BUCKET,Key:key,Body:file.buffer,ContentType:file.mimetype||"image/jpeg",ContentLength:file.size||file.buffer.length,Metadata:{company_id:String(companyId),project_id:String(projectId),purpose:"finished-product"}}));
+  return {key,etag:result.ETag||null,storageProvider:"cloudflare-r2"};
+}
+
 /*
 |--------------------------------------------------------------------------
 | EXPORTS
