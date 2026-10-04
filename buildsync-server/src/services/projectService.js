@@ -5,7 +5,7 @@ const PROJECT_SELECT = `
     p.id, p.company_id, p.name, p.project_code, p.description, p.location,
     p.status, p.budget, p.progress, p.start_date, p.expected_end_date,
     p.actual_end_date, p.manager_id, p.manager_name, p.client_id,
-    p.client_name, p.client_record_id, p.created_by, p.created_at, p.updated_at,
+    p.client_name, p.client_record_id, p.finished_image_key, p.finished_image_name, p.finished_image_updated_at, p.created_by, p.created_at, p.updated_at,
     manager.first_name AS manager_first_name, manager.last_name AS manager_last_name, manager.email AS manager_email,
     portal_client.first_name AS client_first_name, portal_client.last_name AS client_last_name, portal_client.email AS client_email,
     managed_client.client_type AS client_record_type, managed_client.company_name AS client_company_name,
@@ -58,3 +58,13 @@ export async function getProjectProgressData(projectId,companyId){const projectR
 export async function recordProjectProgressUpdate({projectId,companyId,userId,actualProgress,plannedProgress=null,note=null}){const actual=Number(actualProgress);if(!Number.isFinite(actual)||actual<0||actual>100)throw new Error("Actual progress must be between 0 and 100.");let planned=null;if(plannedProgress!==null&&plannedProgress!==undefined&&plannedProgress!==""){planned=Number(plannedProgress);if(!Number.isFinite(planned)||planned<0||planned>100)throw new Error("Planned progress must be between 0 and 100.");}const client=await pool.connect();try{await client.query("BEGIN");const projectResult=await client.query(`UPDATE projects SET progress=$1,updated_at=NOW() WHERE id=$2 AND company_id=$3 RETURNING id,name,progress`,[actual,projectId,companyId]);if(!projectResult.rows.length){await client.query("ROLLBACK");return null;}const updateResult=await client.query(`INSERT INTO project_progress_updates(company_id,project_id,created_by,actual_progress,planned_progress,note) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,[companyId,projectId,userId,actual,planned,note?.trim()||null]);await client.query("COMMIT");return {project:projectResult.rows[0],update:updateResult.rows[0]};}catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}}
 export async function createProjectMilestoneRecord({projectId,companyId,userId,title,description=null,targetDate=null,weight=0}){const cleanTitle=String(title||"").trim();if(!cleanTitle)throw new Error("Milestone title is required.");const safeWeight=Number(weight||0);if(!Number.isFinite(safeWeight)||safeWeight<0||safeWeight>100)throw new Error("Milestone weight must be between 0 and 100.");const exists=await pool.query(`SELECT id FROM projects WHERE id=$1 AND company_id=$2 LIMIT 1`,[projectId,companyId]);if(!exists.rows.length)return null;const result=await pool.query(`INSERT INTO project_milestones(company_id,project_id,title,description,target_date,weight,status,created_by) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *`,[companyId,projectId,cleanTitle,description?.trim()||null,targetDate||null,safeWeight,userId]);return result.rows[0];}
 export async function updateProjectMilestoneStatusRecord({projectId,milestoneId,companyId,status}){const allowed=["pending","in_progress","completed","delayed","cancelled"];if(!allowed.includes(status))throw new Error("Invalid milestone status.");const result=await pool.query(`UPDATE project_milestones SET status=$1,completed_at=CASE WHEN $1='completed' THEN COALESCE(completed_at,NOW()) ELSE NULL END,updated_at=NOW() WHERE id=$2 AND project_id=$3 AND company_id=$4 RETURNING *`,[status,milestoneId,projectId,companyId]);return result.rows[0]||null;}
+
+
+export async function setProjectFinishedImage({projectId,companyId,key,name}){
+ const result=await pool.query(`UPDATE projects SET finished_image_key=$1,finished_image_name=$2,finished_image_updated_at=NOW(),updated_at=NOW() WHERE id=$3 AND company_id=$4 RETURNING id`,[key,name||null,projectId,companyId]);
+ return result.rows.length?getProjectById(projectId,companyId):null;
+}
+export async function clearProjectFinishedImage({projectId,companyId}){
+ const result=await pool.query(`UPDATE projects SET finished_image_key=NULL,finished_image_name=NULL,finished_image_updated_at=NULL,updated_at=NOW() WHERE id=$1 AND company_id=$2 RETURNING id`,[projectId,companyId]);
+ return result.rows.length?getProjectById(projectId,companyId):null;
+}
