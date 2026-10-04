@@ -18,7 +18,7 @@ function memberName(member){return [member?.first_name||member?.firstName,member
 function memberUserId(member){return member?.user_id||member?.userId||member?.id||"";}
 
 export default function ProjectForm({onCancel,editingProject}){
- const {addProject,updateProject}=useProjects();
+ const {addProject,updateProject,loadProjects}=useProjects();
  const [form,setForm]=useState(initialForm); const [saving,setSaving]=useState(false); const [finishedImage,setFinishedImage]=useState(null); const [removeFinishedImage,setRemoveFinishedImage]=useState(false); const [clients,setClients]=useState([]); const [members,setMembers]=useState([]); const [directoryLoading,setDirectoryLoading]=useState(true);
  useEffect(()=>{let active=true;Promise.allSettled([getClients(),getCompanyMembers()]).then(([clientResult,memberResult])=>{if(!active)return;if(clientResult.status==="fulfilled")setClients(clientResult.value||[]);if(memberResult.status==="fulfilled")setMembers(memberResult.value||[]);setDirectoryLoading(false);});return()=>{active=false;};},[]);
  useEffect(()=>{if(!editingProject){setForm(initialForm);setFinishedImage(null);setRemoveFinishedImage(false);return;}setForm({name:editingProject.name||"",projectCode:editingProject.projectCode||editingProject.project_code||"",client:editingProject.clientName||editingProject.client_name||editingProject.client||"",clientId:editingProject.clientRecordId||editingProject.client_record_id||"",manager:editingProject.managerName||editingProject.manager_name||editingProject.manager||"",managerId:editingProject.managerId||editingProject.manager_id||"",location:editingProject.location||"",budget:editingProject.budget??"",progress:Number(editingProject.progress)||0,startDate:getDateValue(editingProject.startDate||editingProject.start_date),endDate:getDateValue(editingProject.endDate||editingProject.expectedEndDate||editingProject.expected_end_date||editingProject.due),priority:editingProject.priority?.toLowerCase()||"medium",status:getUiStatus(editingProject.status),description:editingProject.description||""});},[editingProject]);
@@ -28,6 +28,7 @@ export default function ProjectForm({onCancel,editingProject}){
 const savedId=saved?.id||editingProject?.id;
 if(savedId&&removeFinishedImage&&!finishedImage)await removeProjectFinishedImage(savedId);
 if(savedId&&finishedImage)await uploadProjectFinishedImage(savedId,finishedImage);
+if(savedId&&(finishedImage||removeFinishedImage))await loadProjects();
 setForm(initialForm);setFinishedImage(null);setRemoveFinishedImage(false);onCancel();}catch(error){console.error("Project save failed:",error);alert(error?.message||"Unable to save project.");}finally{setSaving(false);}}
  return <form onSubmit={handleSubmit} className="space-y-6">
   <div className="grid gap-5 md:grid-cols-2">
