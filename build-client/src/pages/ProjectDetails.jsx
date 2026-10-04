@@ -981,7 +981,7 @@ function DetailItem({
       </div>
 
       <div className="min-w-0">
-        <p className={`text-xs font-medium uppercase tracking-wide ${project.finished_image_url ? "text-green-100/70" : "text-slate-400"}`}>
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
           {label}
         </p>
 
@@ -2689,7 +2689,7 @@ function ProjectCalendar({
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-green-100">
                   <CalendarDays
                     size={21}
-                    className={project.finished_image_url ? "text-green-100" : "text-green-700"}
+                    className="text-green-700"
                   />
                 </div>
 
