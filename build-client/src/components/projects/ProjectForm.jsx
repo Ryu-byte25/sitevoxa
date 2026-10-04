@@ -17,7 +17,7 @@ function memberRole(member){return String(member?.role_name||member?.role||membe
 function memberName(member){return [member?.first_name||member?.firstName,member?.last_name||member?.lastName].filter(Boolean).join(" ")||member?.email||"Unnamed member";}
 function memberUserId(member){return member?.user_id||member?.userId||member?.id||"";}
 
-export default function ProjectForm({onCancel,editingProject}){
+export default function ProjectForm({onCancel,editingProject,onProjectUpdated}){
  const {addProject,updateProject,loadProjects}=useProjects();
  const [form,setForm]=useState(initialForm); const [saving,setSaving]=useState(false); const [finishedImage,setFinishedImage]=useState(null); const [removeFinishedImage,setRemoveFinishedImage]=useState(false); const [clients,setClients]=useState([]); const [members,setMembers]=useState([]); const [directoryLoading,setDirectoryLoading]=useState(true);
  useEffect(()=>{let active=true;Promise.allSettled([getClients(),getCompanyMembers()]).then(([clientResult,memberResult])=>{if(!active)return;if(clientResult.status==="fulfilled")setClients(clientResult.value||[]);if(memberResult.status==="fulfilled")setMembers(memberResult.value||[]);setDirectoryLoading(false);});return()=>{active=false;};},[]);
@@ -26,9 +26,10 @@ export default function ProjectForm({onCancel,editingProject}){
  const managers=members.filter(member=>["owner","admin","project_manager"].includes(memberRole(member))&&memberUserId(member));
  async function handleSubmit(e){e.preventDefault();if(saving)return;if(!form.name.trim())return alert("Project name is required.");if(!form.client.trim())return alert("Client is required.");if(!form.managerId)return alert("Select a project manager from the directory.");const progress=Math.max(0,Math.min(100,Number(form.progress)||0));const status=progress>=100?"completed":form.status;const projectData={name:form.name.trim(),projectCode:form.projectCode.trim(),clientName:form.client.trim(),clientRecordId:form.clientId||null,managerName:form.manager.trim(),managerId:form.managerId||null,location:form.location.trim(),budget:form.budget,progress,startDate:form.startDate||null,expectedEndDate:form.endDate||null,endDate:form.endDate||null,priority:form.priority,status,description:form.description.trim(),clientId:null,actualEndDate:null};try{setSaving(true);let saved;if(editingProject)saved=await updateProject(editingProject.id,projectData);else saved=await addProject(projectData);
 const savedId=saved?.id||editingProject?.id;
-if(savedId&&removeFinishedImage&&!finishedImage)await removeProjectFinishedImage(savedId);
-if(savedId&&finishedImage)await uploadProjectFinishedImage(savedId,finishedImage);
+if(savedId&&removeFinishedImage&&!finishedImage)saved=await removeProjectFinishedImage(savedId);
+if(savedId&&finishedImage)saved=await uploadProjectFinishedImage(savedId,finishedImage);
 if(savedId&&(finishedImage||removeFinishedImage))await loadProjects();
+onProjectUpdated?.(saved);
 setForm(initialForm);setFinishedImage(null);setRemoveFinishedImage(false);onCancel();}catch(error){console.error("Project save failed:",error);alert(error?.message||"Unable to save project.");}finally{setSaving(false);}}
  return <form onSubmit={handleSubmit} className="space-y-6">
   <div className="grid gap-5 md:grid-cols-2">
