@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import ProjectForm from "./ProjectForm";
 
-export default function CreateProjectModal({ open, onClose, editingProject }) {
+export default function CreateProjectModal({ open, onClose, editingProject, onProjectUpdated }) {
   if (!open) return null;
 
   return (
@@ -33,7 +33,7 @@ export default function CreateProjectModal({ open, onClose, editingProject }) {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-7 lg:px-8">
-          <ProjectForm onCancel={onClose} editingProject={editingProject} />
+          <ProjectForm onCancel={onClose} editingProject={editingProject} onProjectUpdated={onProjectUpdated} />
         </div>
       </div>
     </div>
