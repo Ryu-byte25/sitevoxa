@@ -981,7 +981,7 @@ function DetailItem({
       </div>
 
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+        <p className={`text-xs font-medium uppercase tracking-wide ${project.finished_image_url ? "text-green-100/70" : "text-slate-400"}`}>
           {label}
         </p>
 
@@ -2689,7 +2689,7 @@ function ProjectCalendar({
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-green-100">
                   <CalendarDays
                     size={21}
-                    className="text-green-700"
+                    className={project.finished_image_url ? "text-green-100" : "text-green-700"}
                   />
                 </div>
 
@@ -5255,11 +5255,14 @@ export default function ProjectDetails() {
         {/* PROJECT HEADER */}
 
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 bg-gradient-to-br from-green-50 via-white to-white p-6 sm:p-8">
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div
+            className={`relative border-b border-slate-100 p-6 sm:p-8 ${project.finished_image_url ? "min-h-[260px] sm:min-h-[320px]" : "bg-gradient-to-br from-green-50 via-white to-white"}`}
+            style={project.finished_image_url ? {backgroundImage:`linear-gradient(115deg, rgba(2,44,24,.94) 0%, rgba(5,90,48,.82) 42%, rgba(2,18,12,.58) 100%), url("${project.finished_image_url}")`,backgroundSize:"cover",backgroundPosition:"center"} : undefined}
+          >
+            <div className={`relative z-10 flex h-full flex-col gap-6 lg:flex-row lg:items-start lg:justify-between ${project.finished_image_url ? "sm:pt-12" : ""}`}>
 
               <div className="flex min-w-0 items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-green-100">
+                <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${project.finished_image_url ? "border border-white/20 bg-white/15 backdrop-blur-md" : "bg-green-100"}`}>
                   <ClipboardList
                     size={26}
                     className="text-green-700"
@@ -5269,7 +5272,7 @@ export default function ProjectDetails() {
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    <h1 className={`text-2xl font-bold tracking-tight sm:text-3xl ${project.finished_image_url ? "text-white drop-shadow-sm" : "text-slate-900"}`}>
                       {project.name ||
                         "Unnamed Project"}
                     </h1>
@@ -5282,7 +5285,7 @@ export default function ProjectDetails() {
                   </div>
 
 
-                  <p className="mt-2 text-sm text-slate-500">
+                  <p className={`mt-2 text-sm ${project.finished_image_url ? "text-green-100/90" : "text-slate-500"}`}>
                     {project.projectCode ||
                       project.project_code ||
                       "Construction Project"}
@@ -5290,7 +5293,7 @@ export default function ProjectDetails() {
 
 
                   {project.description && (
-                    <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600">
+                    <p className={`mt-4 max-w-3xl text-sm leading-6 ${project.finished_image_url ? "text-white/80" : "text-slate-600"}`}>
                       {project.description}
                     </p>
                   )}
@@ -5299,12 +5302,12 @@ export default function ProjectDetails() {
 
 
               <div className="shrink-0">
-                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                <div className={`rounded-2xl border px-4 py-3 ${project.finished_image_url ? "border-white/20 bg-black/20 backdrop-blur-md" : "border-slate-200 bg-white"}`}>
                   <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
                     Project ID
                   </p>
 
-                  <p className="mt-1 max-w-[220px] truncate font-mono text-xs text-slate-600">
+                  <p className={`mt-1 max-w-[220px] truncate font-mono text-xs ${project.finished_image_url ? "text-white/80" : "text-slate-600"}`}>
                     {project.id}
                   </p>
                 </div>
