@@ -189,3 +189,14 @@ export async function updateProjectMilestoneStatus(
 
   return response.data?.data ?? null;
 }
+
+export async function uploadProjectFinishedImage(id,file){
+ if(!id||!file)throw new Error("Project and image are required.");
+ const formData=new FormData();formData.append("image",file);
+ const response=await api.post(`/projects/${id}/finished-image`,formData,{headers:{"Content-Type":"multipart/form-data"}});
+ return withResolvedNames(response.data?.data??null);
+}
+export async function removeProjectFinishedImage(id){
+ const response=await api.delete(`/projects/${id}/finished-image`);
+ return withResolvedNames(response.data?.data??null);
+}
