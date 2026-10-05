@@ -22,6 +22,7 @@ import {
 
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/context/ThemeContext";
+import GlobalSearch from "@/components/layout/GlobalSearch";
 
 import { useNotifications } from "@/store/notificationStore";
 import { useAuth } from "@/context/AuthContext";
@@ -412,23 +413,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
           <Menu size={20} />
         </button>
 
-        {/* =====================================================
-            SEARCH
-        ===================================================== */}
-
-        <div className="relative hidden w-full max-w-md sm:block">
-          <Search
-            size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
-          />
-
-          <input
-            type="text"
-            placeholder="Search projects, workers, documents..."
-            className="w-full rounded-xl border border-input/80 bg-muted/60 py-3 pl-11 pr-4 text-sm text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground hover:border-slate-300 hover:bg-background focus:border-green-500/50 focus:bg-background focus:ring-4 focus:ring-green-500/5 dark:hover:border-white/10"
-          />
-        </div>
-      </div>
+        {/* =====================================================\n            GLOBAL SEARCH\n        ===================================================== */}\n\n        <GlobalSearch />\n      </div>
 
       {/* =====================================================
           RIGHT SIDE
