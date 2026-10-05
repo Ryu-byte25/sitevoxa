@@ -6,7 +6,6 @@ import {
   LogOut,
   MessageSquare,
   RefreshCw,
-  Search,
   CloudOff,
   Wifi,
   Menu,
