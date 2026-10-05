@@ -63,13 +63,13 @@ export default function AppLayout() {
       />
 
       <div
-        className={`flex h-screen min-w-0 flex-col bg-background transition-[margin] duration-300 md:ml-[76px] lg:ml-[272px] ${
-          sidebarCollapsed ? "lg:ml-[76px]" : ""
+        className={`flex h-screen min-w-0 flex-col bg-background transition-[margin] duration-300 md:ml-[272px] ${
+          sidebarCollapsed ? "md:ml-[76px]" : ""
         }`}
       >
         <div
-          className={`fixed right-0 top-0 z-40 transition-[left] duration-300 md:left-[76px] ${
-            sidebarCollapsed ? "lg:left-[76px]" : "lg:left-[272px]"
+          className={`fixed right-0 top-0 z-40 transition-[left] duration-300 md:left-[272px] ${
+            sidebarCollapsed ? "md:left-[76px]" : ""
           }`}
         >
           <Topbar onMenuClick={() => setMobileNavOpen(true)} />
