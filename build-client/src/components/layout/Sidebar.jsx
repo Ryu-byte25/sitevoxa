@@ -8,10 +8,10 @@ const links=[
 {name:"Dashboard",icon:LayoutDashboard,path:"/",roles:ALL},{name:"Notifications",icon:Bell,path:"/notifications",roles:ALL},
 {name:"Projects",icon:FolderKanban,path:"/projects",roles:ALL},{name:"Site Mode",icon:CloudDownload,path:"/site-mode",roles:["owner","admin","project_manager","site_engineer","worker"]},
 {name:"Sync Center",icon:RefreshCw,path:"/sync",roles:ALL},{name:"Weather",icon:CloudSun,path:"/weather",roles:ALL},
-{name:"Tasks",icon:CheckSquare,path:"/tasks",roles:["owner","admin","project_manager","site_engineer","worker"]},{name:"Workers",icon:Users,path:"/workers",roles:["owner","admin","project_manager","site_engineer"]},
+{name:"Tasks",icon:CheckSquare,path:"/tasks",roles:["owner","admin","project_manager","site_engineer","worker"]},{name:"Workers",icon:Users,path:"/workers",roles:["owner","admin","project_manager"]},
 {name:"Clients",icon:Building2,path:"/clients",roles:["owner","admin","project_manager"]},{name:"Directory",icon:ContactRound,path:"/directory",roles:ALL},
 {name:"Documents",icon:FileText,path:"/documents",roles:["owner","admin","project_manager","site_engineer","worker"]},{name:"Messages",icon:MessageSquare,path:"/messages",roles:["owner","admin","project_manager","site_engineer","worker"]},
-{name:"Calendar",icon:CalendarDays,path:"/calendar",roles:ALL},{name:"Budget",icon:Wallet,path:"/budget",roles:["owner","admin","project_manager","client"]},
+{name:"Calendar",icon:CalendarDays,path:"/calendar",roles:ALL},{name:"Budget",icon:Wallet,path:"/budget",roles:["owner","admin","project_manager"]},
 {name:"Reports",icon:BarChart3,path:"/reports",roles:["owner","admin","project_manager"]},{name:"ERP Operations",icon:Boxes,path:"/erp",roles:["owner","admin","project_manager","site_engineer"]},
 {name:"Procurement",icon:ShoppingCart,path:"/procurement",roles:["owner","admin","project_manager","site_engineer"]},{name:"CRM & Tenders",icon:Handshake,path:"/tenders",roles:["owner","admin","project_manager"]},
 {name:"Billing",icon:CreditCard,path:"/billing",roles:["owner","admin"]},{name:"Settings",icon:Settings,path:"/settings",roles:ALL},];
