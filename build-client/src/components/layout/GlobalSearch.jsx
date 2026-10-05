@@ -63,7 +63,7 @@ export default function GlobalSearch() {
       setLoading(true);
       const [projectsResult, workersResult, clientsResult, documentsResult] = await Promise.allSettled([
         getProjects(),
-        getWorkers({ search: query.trim() }),
+        getWorkers({ search: normalized }),
         getClients(),
         getCompanyDocuments(),
       ]);
