@@ -30,8 +30,15 @@ export default function GlobalSearch() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [shortcutLabel, setShortcutLabel] = useState("Ctrl K");
 
   const normalized = query.trim().toLowerCase();
+
+  useEffect(() => {
+    const platform = navigator.userAgentData?.platform || navigator.platform || "";
+    const isApple = /Mac|iPhone|iPad|iPod/i.test(platform);
+    setShortcutLabel(isApple ? "⌘ K" : "Ctrl K");
+  }, []);
 
   useEffect(() => {
     function onShortcut(event) {
@@ -166,7 +173,7 @@ export default function GlobalSearch() {
           aria-expanded={open}
           className="w-full rounded-xl border border-input/80 bg-muted/60 py-3 pl-11 pr-16 text-sm text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground hover:border-slate-300 hover:bg-background focus:border-green-500/50 focus:bg-background focus:ring-4 focus:ring-green-500/5 dark:hover:border-white/10"
         />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">⌘K</span>
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">{shortcutLabel}</span>
       </div>
 
       <button type="button" onClick={() => { setOpen(true); requestAnimationFrame(() => inputRef.current?.focus()); }} className="rounded-xl border border-border bg-background p-2.5 text-muted-foreground transition hover:bg-accent hover:text-foreground sm:hidden" aria-label="Search SiteVoxa">
@@ -211,7 +218,7 @@ export default function GlobalSearch() {
                 </div>
               ))}
             </div>
-            <div className="hidden items-center justify-between border-t border-border bg-muted/50 px-4 py-2 text-[10px] text-muted-foreground sm:flex"><span>SiteVoxa Global Search</span><span>Esc to close • ⌘/Ctrl + K anywhere</span></div>
+            <div className="hidden items-center justify-between border-t border-border bg-muted/50 px-4 py-2 text-[10px] text-muted-foreground sm:flex"><span>SiteVoxa Global Search</span><span>Esc to close • {shortcutLabel} anywhere</span></div>
           </div>
         </div>
       )}
