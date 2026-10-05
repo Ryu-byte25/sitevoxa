@@ -413,7 +413,8 @@ export default function Topbar({ onMenuClick = () => {} }) {
         </button>
 
         {/* GLOBAL SEARCH */}
-        <GlobalSearch />\n      </div>
+        <GlobalSearch />
+      </div>
 
       {/* =====================================================
           RIGHT SIDE
