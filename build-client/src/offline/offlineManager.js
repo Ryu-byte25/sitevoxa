@@ -50,6 +50,7 @@ function shouldQueue(config) {
   const method = String(config.method || "get").toLowerCase();
   if (!["post", "put", "patch", "delete"].includes(method)) return false;
   if (config.offlineQueue === false) return false;
+  if (/\/procurement\/requests\/[^/]+\/(approve|reject|submit|purchase-order)$/.test(String(config.url || ""))) return false;
   if (!canSerialize(config.data)) return false;
 
   const url = String(config.url || "");
