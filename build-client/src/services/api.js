@@ -274,7 +274,8 @@ api.interceptors.response.use(
   async (error) => {
     const config = error?.config;
     const method = String(config?.method || "get").toLowerCase();
-    const networkFailure = !error?.response && (!navigator.onLine || ["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"].includes(error?.code));
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    const networkFailure = !error?.response && (offline || ["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"].includes(error?.code));
 
     if (config && method === "get" && networkFailure) {
       try {
@@ -283,7 +284,10 @@ api.interceptors.response.use(
       } catch (cacheError) { console.warn("SiteVoxa offline cache lookup failed:", cacheError); }
     }
 
-    if (config && networkFailure && method !== "get" && shouldQueueMutation(config)) {
+    // Queue only when the browser explicitly reports offline. A timeout or ambiguous
+    // network error may mean the server already committed the write; replaying it
+    // could create a duplicate without server-side idempotency.
+    if (config && offline && networkFailure && method !== "get" && shouldQueueMutation(config)) {
       try { return await queueFailedMutation(config, error); }
       catch (queueError) { console.error("SiteVoxa could not queue offline change:", queueError); }
     }
