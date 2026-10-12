@@ -27,6 +27,15 @@ export function getCompanyIdFromToken(token) {
   }
 }
 
+export function getUserIdFromToken(token) {
+  try {
+    const payload = JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload?.userId ? String(payload.userId) : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 function stableParams(params) {
   if (!params || typeof params !== "object") return "";
   return Object.keys(params).sort().map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key] ?? ""))}`).join("&");
@@ -121,6 +130,8 @@ export async function getCachedResponse(config) {
 export async function queueFailedMutation(config, error) {
   const token = config.headers?.Authorization?.replace(/^Bearer\s+/i, "") || localStorage.getItem("buildsync-token");
   const companyId = getCompanyIdFromToken(token);
+  const userId = getUserIdFromToken(token);
+  if (companyId === "unknown" || userId === "unknown") throw new Error("Cannot queue changes without a valid user and company.");
   const headers = { ...(config.headers || {}) };
   delete headers.Authorization;
   delete headers.authorization;
@@ -130,6 +141,7 @@ export async function queueFailedMutation(config, error) {
   await enqueueMutation({
     createdAt: Date.now(),
     companyId,
+    userId,
     method: String(config.method || "post").toLowerCase(),
     url: config.url,
     baseURL: config.baseURL,
@@ -150,7 +162,9 @@ export async function replayQueuedMutations() {
 
   for (const item of queue) {
     const token = localStorage.getItem("buildsync-token");
-    if (!token || item.companyId !== getCompanyIdFromToken(token)) continue;
+    if (!token || item.companyId !== getCompanyIdFromToken(token) || !item.userId || item.userId !== getUserIdFromToken(token)) continue;
+    // Legacy queued operations may include destructive writes; never replay them.
+    if (item.method !== "post" || !["/erp/daily-reports", "/procurement/requests"].includes(String(item.url || "").split("?")[0].replace(/\\/$/, ""))) continue;
 
     try {
       await axios({
