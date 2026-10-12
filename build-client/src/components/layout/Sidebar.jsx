@@ -7,7 +7,7 @@ const ALL=["owner","admin","project_manager","site_engineer","worker","client"];
 const links=[
 {name:"Dashboard",icon:LayoutDashboard,path:"/",roles:ALL},{name:"Notifications",icon:Bell,path:"/notifications",roles:ALL},
 {name:"Projects",icon:FolderKanban,path:"/projects",roles:ALL},{name:"Site Mode",icon:CloudDownload,path:"/site-mode",roles:["owner","admin","project_manager","site_engineer","worker"]},
-{name:"Sync Center",icon:RefreshCw,path:"/sync",roles:ALL},{name:"Weather",icon:CloudSun,path:"/weather",roles:ALL},
+{name:"Field Operations",icon:Hammer,path:"/field",roles:["owner","admin","project_manager","site_engineer"]},{name:"Sync Center",icon:RefreshCw,path:"/sync",roles:ALL},{name:"Weather",icon:CloudSun,path:"/weather",roles:ALL},
 {name:"Tasks",icon:CheckSquare,path:"/tasks",roles:["owner","admin","project_manager","site_engineer","worker"]},{name:"Workers",icon:Users,path:"/workers",roles:["owner","admin","project_manager"]},
 {name:"Clients",icon:Building2,path:"/clients",roles:["owner","admin","project_manager"]},{name:"Directory",icon:ContactRound,path:"/directory",roles:ALL},
 {name:"Documents",icon:FileText,path:"/documents",roles:["owner","admin","project_manager","site_engineer","worker"]},{name:"Messages",icon:MessageSquare,path:"/messages",roles:["owner","admin","project_manager","site_engineer","worker"]},
