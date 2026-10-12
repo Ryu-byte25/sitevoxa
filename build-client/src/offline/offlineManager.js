@@ -164,7 +164,7 @@ export async function replayQueuedMutations() {
     const token = localStorage.getItem("buildsync-token");
     if (!token || item.companyId !== getCompanyIdFromToken(token) || !item.userId || item.userId !== getUserIdFromToken(token)) continue;
     // Legacy queued operations may include destructive writes; never replay them.
-    if (item.method !== "post" || !["/erp/daily-reports", "/procurement/requests"].includes(String(item.url || "").split("?")[0].replace(/\\/$/, ""))) continue;
+    if (item.method !== "post" || !["/erp/daily-reports", "/procurement/requests"].includes(String(item.url || "").split("?")[0].replace(/\/$/, ""))) continue;
 
     try {
       await axios({
