@@ -1,0 +1,33 @@
+name: SiteVoxa backend tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'buildsync-server/**'
+      - '.github/workflows/backend-tests.yml'
+  pull_request:
+    paths:
+      - 'buildsync-server/**'
+      - '.github/workflows/backend-tests.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: buildsync-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: buildsync-server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Check syntax of critical payment files
+        run: |
+          node --check src/routes/gumroadClaimRoutes.js
+          node --check src/routes/gumroadRoutes.js
+          node --check scripts/approveGumroadClaim.js
+          node --check scripts/auditGumroadSubscriptions.js
+          node --check scripts/checkGumroadReadiness.js
