@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "SiteVoxa — Construction Field Operations",
+  "short_name": "SiteVoxa",
+  "description": "Construction projects and field operations",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#071b15",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
