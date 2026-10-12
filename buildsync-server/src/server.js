@@ -32,6 +32,7 @@ import tenderRoutes from "./routes/tenderRoutes.js";
 import leadRoutes from "./routes/leadRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import gumroadRoutes from "./routes/gumroadRoutes.js";
+import gumroadClaimRoutes from "./routes/gumroadClaimRoutes.js";
 import {
   verifyAccessToken,
 } from "./utils/jwt.js";
@@ -280,6 +281,7 @@ app.use(
   paymentRoutes
 );
 app.use("/api/payments/gumroad", gumroadRoutes);
+app.use("/api/payments/gumroad", gumroadClaimRoutes);
 
 
 
