@@ -47,6 +47,11 @@ import {
 dotenv.config();
 
 const app = express();
+// Render terminates TLS at its reverse proxy. Trust exactly that proxy hop so
+// express-rate-limit can identify client IPs using X-Forwarded-For.
+if (process.env.RENDER === "true") {
+  app.set("trust proxy", 1);
+}
 const server = http.createServer(app);
 
 const PORT =
