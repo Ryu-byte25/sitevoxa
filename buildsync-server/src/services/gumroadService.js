@@ -1,3 +1,4 @@
+import { validGumroadId, gumroadTrue } from "./gumroadBilling.js";
 import { validatePaidPeriod } from "./gumroadLifecycle.js";
 const GUMROAD_API_BASE = "https://api.gumroad.com/v2";
 
@@ -17,8 +18,8 @@ export function normalizeGumroadSale(payload) {
   return {
     id, productId, email, currency, price,
     refunded: sale.refunded === true || sale.refunded === "true",
-    chargebacked: sale.chargebacked === true || sale.chargebacked === "true",
-    disputed: sale.disputed === true || sale.disputed === "true",
+    chargebacked: gumroadTrue(sale.chargebacked) || gumroadTrue(sale.chargedback),
+    disputed: gumroadTrue(sale.disputed) && !gumroadTrue(sale.dispute_won),
     subscriptionId: sale.subscription_id ? String(sale.subscription_id) : null,
     raw: sale,
   };
@@ -27,7 +28,7 @@ export function normalizeGumroadSale(payload) {
 export async function fetchVerifiedGumroadSale(saleId, { token = process.env.GUMROAD_ACCESS_TOKEN, fetchImpl = fetch } = {}) {
   if (!token) throw new Error("GUMROAD_NOT_CONFIGURED");
   const id = String(saleId || "").trim();
-  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(id)) throw new Error("INVALID_GUMROAD_SALE_ID");
+  if (!validGumroadId(id)) throw new Error("INVALID_GUMROAD_SALE_ID");
   const url = new URL(`${GUMROAD_API_BASE}/sales/${encodeURIComponent(id)}`);
   const response = await fetchImpl(url, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
@@ -46,3 +47,4 @@ export function validateEnterpriseGumroadSale(sale, {
 } = {}) {
   return validatePaidPeriod(sale, { productId });
 }
+

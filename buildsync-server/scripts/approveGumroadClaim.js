@@ -1,3 +1,6 @@
+import { fetchVerifiedGumroadSubscriber } from "../src/services/gumroadSubscriberService.js";
+import { billingSnapshot } from "../src/services/gumroadBilling.js";
+import { billingCycle } from "../src/services/gumroadSyncService.js";
 import pool from "../src/config/database.js";
 import { fetchVerifiedGumroadSale, validateEnterpriseGumroadSale } from "../src/services/gumroadService.js";
 
@@ -17,15 +20,14 @@ try {
   validateEnterpriseGumroadSale(sale);
   if (!sale.subscriptionId) throw new Error("GUMROAD_MEMBERSHIP_REQUIRED");
 
-  // Gumroad sale date is not necessarily a reliable paid-through date for
-  // renewals. Initial term approval only; renewal automation comes later.
-  const paidAt = new Date(sale.raw.created_at || sale.raw.sale_timestamp || "");
-  if (!Number.isFinite(paidAt.getTime()) || paidAt > new Date()) {
-    throw new Error("GUMROAD_PURCHASE_DATE_UNVERIFIED");
-  }
-  const periodEnd = new Date(paidAt);
-  periodEnd.setUTCFullYear(periodEnd.getUTCFullYear() + 1);
-  if (periodEnd <= new Date()) throw new Error("GUMROAD_PURCHASE_EXPIRED");
+  const subscriber = await fetchVerifiedGumroadSubscriber(sale.subscriptionId);
+  if (!Array.isArray(subscriber.purchase_ids) || subscriber.purchase_ids.length > 1000) throw new Error("GUMROAD_PURCHASE_LIMIT");
+  const sales = [];
+  for (const id of subscriber.purchase_ids) sales.push(await fetchVerifiedGumroadSale(id));
+  const state = billingSnapshot(subscriber,sales,{productId:process.env.GUMROAD_ENTERPRISE_PRODUCT_ID});
+  const paidAt = state.periodStart;
+  const periodEnd = state.periodEnd;
+  if (!periodEnd || periodEnd <= new Date() || (state.accessEndsAt && state.accessEndsAt <= new Date())) throw new Error("GUMROAD_PURCHASE_EXPIRED");
 
   client = await pool.connect();
   await client.query("BEGIN");
@@ -54,16 +56,17 @@ try {
 
   const subscription = await client.query(
     `INSERT INTO subscriptions (company_id, plan_id, market, billing_cycle, currency, status, provider,
-      provider_subscription_code, current_period_start, current_period_end)
-     VALUES ($1,$2,'international','annual','USD','active','gumroad',$3,$4,$5)
+      provider_subscription_code, current_period_start, current_period_end,
+      cancel_at_period_end,cancelled_at,payment_failed_at,provider_status,provider_access_ends_at,provider_verified_at)
+     VALUES ($1,$2,'international',$6,'USD',$7,'gumroad',$3,$4,$5,$8,$9,$10,$11,$12,NOW())
      RETURNING id`,
-    [claim.company_id, plan.rows[0].id, sale.subscriptionId, paidAt, periodEnd]
+    [claim.company_id, plan.rows[0].id, sale.subscriptionId, paidAt, periodEnd, billingCycle(state.latest.recurrence), state.status,state.cancelAtPeriodEnd,state.cancelledAt,state.failedAt,state.providerStatus,state.accessEndsAt]
   );
   await client.query(
     `INSERT INTO payment_transactions (company_id, subscription_id, plan_id, provider, provider_reference,
       provider_transaction_id, market, billing_cycle, currency, amount_minor, status, customer_email, paid_at)
-     VALUES ($1,$2,$3,'gumroad',$4,$4,'international','annual','USD',$5,'successful',$6,$7)`,
-    [claim.company_id, subscription.rows[0].id, plan.rows[0].id, sale.id, sale.price, sale.email, paidAt]
+     VALUES ($1,$2,$3,'gumroad',$4,$4,'international',$8,'USD',$5,'successful',$6,$7)`,
+    [claim.company_id, subscription.rows[0].id, plan.rows[0].id, sale.id, sale.price, sale.email, new Date(sale.raw.created_at), billingCycle(state.payments.find(p=>p.sale.id===sale.id).recurrence)]
   );
   await client.query("UPDATE gumroad_purchase_claims SET status='approved', updated_at=NOW() WHERE id=$1", [claim.id]);
   await client.query("COMMIT");
@@ -76,3 +79,4 @@ try {
   client?.release();
   await pool.end();
 }
+

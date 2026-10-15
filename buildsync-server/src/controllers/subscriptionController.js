@@ -5,7 +5,8 @@ export async function getCurrentSubscription(req, res) {
     const { rows } = await pool.query(
       `SELECT s.id, s.status, s.market, s.billing_cycle, s.currency, s.provider,
               s.current_period_start, s.current_period_end, s.cancel_at_period_end,
-              s.cancelled_at, sp.code AS plan_code, sp.name AS plan_name
+              s.cancelled_at, s.payment_failed_at, s.provider_status, s.provider_access_ends_at,
+              s.provider_verified_at, sp.code AS plan_code, sp.name AS plan_name
        FROM subscriptions s
        JOIN subscription_plans sp ON sp.id = s.plan_id
        WHERE s.company_id = $1
@@ -38,3 +39,4 @@ export async function getPaymentHistory(req, res) {
     return res.status(500).json({ success: false, message: "Unable to load payment history." });
   }
 }
+

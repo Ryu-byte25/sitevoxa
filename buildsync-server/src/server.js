@@ -1,3 +1,6 @@
+import { ensureGumroadSchema } from "./services/gumroadSchema.js";
+import { loadCompanyAccess } from "./services/companyAccess.js";
+import { reconcileGumroadSubscriptions } from "./services/gumroadSyncService.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -47,6 +50,9 @@ import {
 } from "./services/messageService.js";
 
 dotenv.config();
+
+// Refuse to serve traffic with an incompatible billing schema.
+await ensureGumroadSchema(pool);
 
 const app = express();
 // Render terminates TLS at its reverse proxy. Trust exactly that proxy hop so
@@ -228,6 +234,8 @@ app.get(
 
         message:
           "SiteVoxa API is running",
+
+        commit: process.env.RENDER_GIT_COMMIT || null,
 
         database:
           "connected",
@@ -758,6 +766,28 @@ io.use(
           account.company_name,
       };
 
+      const access = await loadCompanyAccess(pool, socket.user.companyId);
+      if (!access.allowed) {
+        const error = new Error("An active company subscription is required.");
+        error.data = { code:"SUBSCRIPTION_REQUIRED" };
+        return next(error);
+      }
+      // Check each incoming packet so an already connected socket cannot outlive billing.
+      socket.use(async (_packet, done) => {
+        try {
+          if (!(await loadCompanyAccess(pool, socket.user.companyId)).allowed) {
+            socket.disconnect(true);
+            return done(new Error("SUBSCRIPTION_REQUIRED"));
+          }
+          done();
+        } catch (error) { done(error); socket.disconnect(true); }
+      });
+      const accessTimer = setInterval(async () => {
+        try { if (!(await loadCompanyAccess(pool,socket.user.companyId)).allowed) socket.disconnect(true); }
+        catch { socket.disconnect(true); }
+      }, 30000);
+      accessTimer.unref();
+      socket.on("disconnect", () => clearInterval(accessTimer));
       next();
     } catch (error) {
       console.error(
@@ -1767,3 +1797,18 @@ process.on(
   "SIGTERM",
   () => shutdown("SIGTERM")
 );
+
+// Recover missed notifications and expire terms even when Gumroad sends no Ping.
+// Advisory locks in sync serialize concurrent replicas and webhook deliveries.
+if (process.env.GUMROAD_ACCESS_TOKEN && process.env.GUMROAD_ENTERPRISE_PRODUCT_ID) {
+  let reconciling = false;
+  const reconcile = async () => {
+    if (reconciling) return;
+    reconciling = true;
+    try { console.log("Gumroad billing reconciliation:", await reconcileGumroadSubscriptions(pool)); }
+    catch (error) { console.error("Gumroad billing reconciliation:", error.message); }
+    finally { reconciling = false; }
+  };
+  void reconcile();
+  setInterval(reconcile, 15 * 60 * 1000).unref();
+}

@@ -1,61 +1,40 @@
-import express from "express";
-import crypto from "node:crypto";
-import pool from "../config/database.js";
-import { recordGumroadObservation } from "../services/gumroadObservationService.js";
-import { fetchVerifiedGumroadSale, validateEnterpriseGumroadSale } from "../services/gumroadService.js";
+import express from 'express';
+import rateLimit from 'express-rate-limit';
+import pool from '../config/database.js';
+import { fetchVerifiedGumroadSale, validateEnterpriseGumroadSale } from '../services/gumroadService.js';
+import { recordGumroadObservation } from '../services/gumroadObservationService.js';
+import { syncGumroadSubscription } from '../services/gumroadSyncService.js';
+import { validGumroadId } from '../services/gumroadBilling.js';
 
-const router = express.Router();
-
-// Gumroad Ping is a notification, not proof of payment. Always independently
-// retrieve the sale using our server-side token before trusting its contents.
-// This endpoint intentionally DOES NOT activate subscriptions or create users.
-// Enable activation only after buyer-to-company linking and lifecycle tests exist.
-router.post("/webhook", express.urlencoded({ extended: false, limit: "100kb" }), async (req, res) => {
-  const saleId = String(req.body?.sale_id || "").trim();
-  if (!saleId || !/^[a-zA-Z0-9_-]{1,200}$/.test(saleId)) {
-    return res.status(400).json({ success: false, message: "Missing or invalid sale identifier." });
-  }
-
-  try {
-    const sale = await fetchVerifiedGumroadSale(saleId);
-    validateEnterpriseGumroadSale(sale);
-
-    // Store a minimal verified event, without persisting the untrusted Ping body
-    // or any Gumroad bearer token. Unique event key deduplicates deliveries.
-    const eventType = String(req.body?.resource_name || "sale").slice(0, 120);
-    const eventId = crypto.createHash("sha256")
-      .update(`gumroad:${sale.id}:${eventType}:${sale.refunded}:${sale.chargebacked}`)
-      .digest("hex");
-
-    await pool.query(
-      `INSERT INTO payment_webhook_events
-        (provider, provider_event_id, event_type, provider_reference, signature_verified,
-         processing_status, payload, processed_at)
-       VALUES ('gumroad',$1,$2,$3,FALSE,'received',$4::jsonb,NULL)
-       ON CONFLICT (provider, provider_event_id) DO NOTHING`,
-      [eventId, eventType, sale.id, JSON.stringify({
-        sale_id: sale.id, product_id: sale.productId,
-        buyer_email: sale.email, amount_minor: sale.price, currency: sale.currency,
-        subscription_id: sale.subscriptionId, independently_verified: true,
-        activation_status: "pending_manual_review",
-      })]
-    );
-
-    await recordGumroadObservation(pool, sale, eventType);
-
-    // Acknowledgement prevents unnecessary Ping retries; it is NOT an
-    // indication that a workspace or subscription has been activated.
-    return res.status(200).json({ success: true, recorded: true, activated: false });
-  } catch (error) {
-    console.error("Gumroad notification verification failed:", error.message);
-    if (/NOT_CONFIGURED/.test(error.message)) {
-      return res.status(503).json({ success: false, message: "Gumroad integration is not configured." });
+export function createGumroadRouter({ db=pool, fetchSale=fetchVerifiedGumroadSale,
+  sync=syncGumroadSubscription, productId=process.env.GUMROAD_ENTERPRISE_PRODUCT_ID } = {}) {
+  const router=express.Router();
+  router.post('/webhook', rateLimit({windowMs:60000,limit:60}),
+    express.urlencoded({extended:false,limit:'100kb'}), async (req,res) => {
+    const saleId=req.body?.sale_id;
+    const subscriptionId=req.body?.subscription_id;
+    if (!validGumroadId(saleId) && !validGumroadId(subscriptionId)) {
+      return res.status(400).json({success:false,message:'A valid sale or subscription identifier is required.'});
     }
-    if (/^GUMROAD_(PRODUCT_MISMATCH|CURRENCY_MISMATCH|AMOUNT_MISMATCH|PLAN_MISMATCH|SUBSCRIPTION_REQUIRED|PAYMENT_REVERSED)/.test(error.message)) {
-      return res.status(422).json({ success: false, message: "Sale does not qualify for Enterprise activation." });
+    try {
+      let verifiedSubscriptionId=subscriptionId;
+      if (validGumroadId(saleId)) {
+        const sale=await fetchSale(saleId);
+        // Reversals must reach reconciliation; purchase identity and price still checked.
+        validateEnterpriseGumroadSale({...sale,refunded:false,disputed:false,chargebacked:false},{productId});
+        verifiedSubscriptionId=sale.subscriptionId;
+        await recordGumroadObservation(db,sale,'sale_notification');
+      }
+      // Resource labels, email, amount and dates from Ping never affect entitlements.
+      const result=await sync(db,verifiedSubscriptionId,{productId});
+      return res.json({success:true,recorded:true,activated:false,...result});
+    } catch(error) {
+      console.error('Gumroad reconciliation failed:',error.message);
+      const status=/NOT_CONFIGURED/.test(error.message)?503:
+        /MISMATCH|INVALID_|INCOMPLETE|UNPAID|FUTURE_|UNKNOWN_STATUS|ALREADY_ASSIGNED|LIMIT/.test(error.message)?422:502;
+      return res.status(status).json({success:false,message:'Unable to reconcile verified Gumroad billing.'});
     }
-    return res.status(502).json({ success: false, message: "Could not verify Gumroad sale." });
-  }
-});
-
-export default router;
+  });
+  return router;
+}
+export default createGumroadRouter();
