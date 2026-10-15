@@ -28,11 +28,11 @@ export function calculateEntitlement(verifiedSale, { now = new Date(), paidThrou
     return { status: "revoked", allowed: false, reason: "payment_reversed" };
   }
   const raw = verifiedSale.raw || {};
-  const ends = [raw.subscription_ended_at, raw.subscription_cancelled_at, raw.subscription_failed_at]
+  // Cancellation and payment-failure timestamps are event times, not paid-through dates.\n  // Never shorten an already-paid term merely because renewal was cancelled.\n  const ends = [raw.subscription_ended_at]
     .map(parseDate).filter(Boolean).sort((a,b) => a-b);
   const paidEnd = parseDate(paidThrough);
   const effectiveEnd = ends[0] && paidEnd ? (ends[0] < paidEnd ? ends[0] : paidEnd) : ends[0] || paidEnd;
   if (!effectiveEnd) return { status: "needs_reverification", allowed: false, reason: "paid_period_unknown" };
   if (effectiveEnd <= now) return { status: "expired", allowed: false, endsAt: effectiveEnd.toISOString() };
-  return { status: ends.length ? "ending" : "active", allowed: true, endsAt: effectiveEnd.toISOString() };
+  return { status: raw.subscription_cancelled_at || raw.subscription_failed_at || ends.length ? "ending" : "active", allowed: true, endsAt: effectiveEnd.toISOString() };
 }
