@@ -13,7 +13,7 @@ export function validatePaidPeriod(sale, { productId, periods = BILLING_PERIODS 
   if (sale.currency !== "usd") throw new Error("GUMROAD_CURRENCY_MISMATCH");
   if (!sale.subscriptionId) throw new Error("GUMROAD_SUBSCRIPTION_REQUIRED");
   if (sale.refunded || sale.chargebacked || sale.disputed) throw new Error("GUMROAD_PAYMENT_REVERSED");
-  const recurrence = normalizeRecurrence(sale.raw?.recurrence);
+  const recurrence = normalizeRecurrence(sale.raw?.subscription_duration || sale.raw?.recurrence);
   const plan = periods[recurrence];
   if (!plan || sale.price !== plan.amountMinor) throw new Error("GUMROAD_PLAN_MISMATCH");
   return { recurrence, ...plan };
@@ -38,3 +38,4 @@ export function calculateEntitlement(verifiedSale, { now = new Date(), paidThrou
   if (effectiveEnd <= now) return { status: "expired", allowed: false, endsAt: effectiveEnd.toISOString() };
   return { status: raw.subscription_cancelled_at || raw.subscription_failed_at || ends.length ? "ending" : "active", allowed: true, endsAt: effectiveEnd.toISOString() };
 }
+

@@ -1,3 +1,4 @@
+import { loadCompanyAccess } from "../services/companyAccess.js";
 
 import pool from "../config/database.js";
 
@@ -277,6 +278,11 @@ export async function authenticateSocket(
     };
 
 
+    if (!(await loadCompanyAccess(pool,socket.user.companyId)).allowed) {
+      const error = new Error("SUBSCRIPTION_REQUIRED");
+      error.data = { code:"SUBSCRIPTION_REQUIRED" };
+      return next(error);
+    }
     return next();
   } catch (error) {
     console.error(

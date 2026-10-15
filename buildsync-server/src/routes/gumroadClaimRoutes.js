@@ -1,3 +1,4 @@
+import { validGumroadId } from "../services/gumroadBilling.js";
 import express from "express";
 import pool from "../config/database.js";
 import { authenticate, authorize } from "../middleware/authMiddleware.js";
@@ -11,7 +12,7 @@ router.use(authenticate, authorize("owner"));
 // An operator must review it before any invitation or paid entitlement.
 router.post("/claim", async (req, res) => {
   const saleId = String(req.body?.saleId || "").trim();
-  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(saleId)) {
+  if (!validGumroadId(saleId)) {
     return res.status(400).json({ success: false, message: "A valid sale ID is required." });
   }
   try {
@@ -58,3 +59,4 @@ router.post("/claim", async (req, res) => {
 });
 
 export default router;
+

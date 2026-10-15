@@ -1,3 +1,4 @@
+import { companyAccess } from "../services/companyAccess.js";
 import pool from "../config/database.js";
 
 const PLAN_LEVEL = { starter: 1, professional: 2, business: 3, enterprise: 4 };
@@ -6,7 +7,7 @@ export function requirePlan(minimumPlan = "starter") {
   return async function subscriptionGate(req, res, next) {
     try {
       const { rows } = await pool.query(
-        `SELECT s.status, s.current_period_end, sp.code AS plan_code
+        `SELECT s.status, s.current_period_end, s.provider_access_ends_at, sp.code AS plan_code
          FROM subscriptions s
          JOIN subscription_plans sp ON sp.id = s.plan_id
          WHERE s.company_id = $1
@@ -14,8 +15,8 @@ export function requirePlan(minimumPlan = "starter") {
         [req.user?.companyId]
       );
       const subscription = rows[0];
-      const expiredByDate = subscription?.current_period_end && new Date(subscription.current_period_end) < new Date();
-      if (!subscription || subscription.status !== "active" || expiredByDate) {
+      const paid = subscription && companyAccess(subscription).kind === "paid";
+      if (!paid) {
         return res.status(402).json({ success: false, code: "SUBSCRIPTION_REQUIRED", message: "An active SiteVoxa subscription is required." });
       }
       if ((PLAN_LEVEL[subscription.plan_code] || 0) < (PLAN_LEVEL[minimumPlan] || 1)) {
@@ -40,7 +41,7 @@ export async function resolveCompanyEntitlement(req, res, next) {
       return res.status(401).json({ success: false, message: "Authentication required." });
     }
     const { rows } = await pool.query(
-      `SELECT s.status, s.current_period_end, s.cancel_at_period_end,
+      `SELECT s.status, s.current_period_end, s.provider_access_ends_at, s.cancel_at_period_end,
               sp.code AS plan_code
        FROM subscriptions s
        JOIN subscription_plans sp ON sp.id = s.plan_id
@@ -48,15 +49,13 @@ export async function resolveCompanyEntitlement(req, res, next) {
       [req.user.companyId]
     );
     const subscription = rows[0] || null;
-    const paid = Boolean(subscription && subscription.status === "active" &&
-      subscription.current_period_end &&
-      new Date(subscription.current_period_end).getTime() > Date.now());
-    req.entitlement = paid
-      ? { kind: "paid", plan: subscription.plan_code, expiresAt: subscription.current_period_end }
-      : { kind: "demo", plan: "demo", expiresAt: null };
+    req.entitlement = companyAccess(subscription);
+    if (!req.entitlement.allowed) return res.status(402).json({ success:false,
+      code:"SUBSCRIPTION_REQUIRED", message:"Renew your company subscription to continue." });
     return next();
   } catch (error) {
     console.error("Resolve entitlement error:", error);
     return res.status(500).json({ success: false, message: "Unable to validate access." });
   }
 }
+

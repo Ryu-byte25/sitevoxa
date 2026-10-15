@@ -1,3 +1,4 @@
+import { loadCompanyAccess, isBillingRecoveryPath } from "../services/companyAccess.js";
 import pool from "../config/database.js";
 
 import {
@@ -328,6 +329,12 @@ export async function authenticate(
           });
         }
       }
+    }
+
+    if (!isBillingRecoveryPath(req.originalUrl.split("?")[0])) {
+      req.entitlement = await loadCompanyAccess(pool, req.user.companyId);
+      if (!req.entitlement.allowed) return res.status(402).json({success:false,
+        code:"SUBSCRIPTION_REQUIRED",message:"Renew your company subscription to continue."});
     }
 
     next();
