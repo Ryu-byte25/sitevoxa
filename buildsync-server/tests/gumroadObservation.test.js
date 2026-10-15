@@ -20,6 +20,6 @@ test("observations never change company entitlements", async () => {
   } };
   const result = await recordGumroadObservation(db, sale, "subscription_cancelled");
   assert.equal(result.recorded, true);
-  assert.match(queries[0].sql, /ON CONFLICT \(event_fingerprint\) DO NOTHING/);
-  assert.doesNotMatch(queries[0].sql, /UPDATE subscriptions/i);
+  assert.match(queries[1].sql, /ON CONFLICT \(event_fingerprint\) DO NOTHING/);
+  assert.doesNotMatch(queries[1].sql, /UPDATE subscriptions/i);
 });
