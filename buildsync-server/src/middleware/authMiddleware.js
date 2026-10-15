@@ -301,6 +301,35 @@ export async function authenticate(
         account.company_address,
     };
 
+    // Enforce paid-through access for Gumroad-linked companies on protected writes.
+    // Other providers and unprovisioned demo companies retain their existing policy.
+    // Allow reads and payment endpoints so expired customers can export data and renew.
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+        !req.originalUrl.startsWith("/api/payments/")) {
+      const billing = await pool.query(
+        `SELECT status, current_period_end
+           FROM subscriptions
+          WHERE company_id = $1 AND provider = 'gumroad'
+          ORDER BY created_at DESC LIMIT 1`,
+        [account.company_id]
+      );
+      const subscription = billing.rows[0];
+      if (subscription) {
+        const paidUntil = subscription.current_period_end &&
+          new Date(subscription.current_period_end).getTime();
+        const active = ["active", "trialing", "past_due", "cancelled"].includes(
+          String(subscription.status || "").toLowerCase()
+        ) && Number.isFinite(paidUntil) && paidUntil > Date.now();
+        if (!active) {
+          return res.status(402).json({
+            success: false,
+            code: "SUBSCRIPTION_ACCESS_EXPIRED",
+            message: "Your company subscription has expired. Renew to make changes.",
+          });
+        }
+      }
+    }
+
     next();
   } catch (error) {
     console.error(
