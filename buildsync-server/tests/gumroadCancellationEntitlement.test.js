@@ -5,7 +5,7 @@ import { calculateEntitlement } from "../src/services/gumroadLifecycle.js";
 test("cancellation retains access until the paid period ends", () => {
   const result = calculateEntitlement(
     { refunded: false, chargebacked: false, disputed: false,
-      raw: { subscription_cancelled_at: "2026-10-10T00:00:00Z" } },
+      raw: { subscription_cancelled_at: "2026-11-01T00:00:00Z" } },
     { now: new Date("2026-10-15T00:00:00Z"), paidThrough: "2026-11-01T00:00:00Z" }
   );
   assert.equal(result.allowed, true);
@@ -27,4 +27,13 @@ test("refunded payment revokes access", () => {
     { now: new Date("2026-10-15T00:00:00Z"), paidThrough: "2026-11-01T00:00:00Z" }
   );
   assert.equal(result.status, "revoked");
+});
+
+
+test("provider cancellation end date caps paid coverage", () => {
+  assert.equal(calculateEntitlement({raw:{subscription_cancelled_at:"2026-10-10T00:00:00Z"}},
+    {now:new Date("2026-10-15T00:00:00Z"),paidThrough:"2026-11-01T00:00:00Z"}).allowed,false);
+});
+test("lifecycle end timestamp alone cannot establish a paid term", () => {
+  assert.equal(calculateEntitlement({raw:{subscription_cancelled_at:"2027-01-01T00:00:00Z"}}).allowed,false);
 });
