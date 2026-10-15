@@ -1,6 +1,7 @@
 import express from "express";
 import crypto from "node:crypto";
 import pool from "../config/database.js";
+import { recordGumroadObservation } from "../services/gumroadObservationService.js";
 import { fetchVerifiedGumroadSale, validateEnterpriseGumroadSale } from "../services/gumroadService.js";
 
 const router = express.Router();
@@ -39,6 +40,8 @@ router.post("/webhook", express.urlencoded({ extended: false, limit: "100kb" }),
         activation_status: "pending_manual_review",
       })]
     );
+
+    await recordGumroadObservation(pool, sale, eventType);
 
     // Acknowledgement prevents unnecessary Ping retries; it is NOT an
     // indication that a workspace or subscription has been activated.
