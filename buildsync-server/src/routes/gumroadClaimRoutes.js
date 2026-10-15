@@ -50,7 +50,7 @@ router.post("/claim", async (req, res) => {
     if (error.message.includes("NOT_CONFIGURED")) {
       return res.status(503).json({ success: false, message: "Purchase verification is not configured." });
     }
-    if (/GUMROAD_(PRODUCT_MISMATCH|AMOUNT_MISMATCH|CURRENCY_MISMATCH|PAYMENT_REVERSED)/.test(error.message)) {
+    if (/GUMROAD_(PRODUCT_MISMATCH|AMOUNT_MISMATCH|PLAN_MISMATCH|SUBSCRIPTION_REQUIRED|CURRENCY_MISMATCH|PAYMENT_REVERSED)/.test(error.message)) {
       return res.status(422).json({ success: false, message: "This purchase is not eligible." });
     }
     return res.status(502).json({ success: false, message: "Unable to verify this purchase." });
