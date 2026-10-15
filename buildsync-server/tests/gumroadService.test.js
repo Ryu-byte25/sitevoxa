@@ -8,7 +8,7 @@ const fetchImpl = async () => ({ ok: true, json: async () => verified });
 test("verified sale must match the requested ID", async () => {
   const sale = await fetchVerifiedGumroadSale("sale_123", { token: "test-token", fetchImpl });
   assert.equal(sale.email, "buyer@example.com");
-  assert.equal(validateEnterpriseGumroadSale(sale, { productId: "product_abc",  }), true);
+  assert.equal(validateEnterpriseGumroadSale(sale, { productId: "product_abc" }).recurrence, "yearly");
 });
 test("rejects wrong product, currency, price and reversed payments", async () => {
   const sale = await fetchVerifiedGumroadSale("sale_123", { token: "test-token", fetchImpl });
