@@ -48,7 +48,7 @@ router.post("/webhook", express.urlencoded({ extended: false, limit: "100kb" }),
     if (/NOT_CONFIGURED/.test(error.message)) {
       return res.status(503).json({ success: false, message: "Gumroad integration is not configured." });
     }
-    if (/^GUMROAD_(PRODUCT_MISMATCH|CURRENCY_MISMATCH|AMOUNT_MISMATCH|PAYMENT_REVERSED)/.test(error.message)) {
+    if (/^GUMROAD_(PRODUCT_MISMATCH|CURRENCY_MISMATCH|AMOUNT_MISMATCH|PLAN_MISMATCH|SUBSCRIPTION_REQUIRED|PAYMENT_REVERSED)/.test(error.message)) {
       return res.status(422).json({ success: false, message: "Sale does not qualify for Enterprise activation." });
     }
     return res.status(502).json({ success: false, message: "Could not verify Gumroad sale." });
