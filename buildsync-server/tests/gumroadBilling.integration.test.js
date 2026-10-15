@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import express from 'express';
+import { Server } from 'socket.io';
+import { io as socketClient } from 'socket.io-client';
+import applicationPool from '../src/config/database.js';
 import { PGlite } from '@electric-sql/pglite';
 import { syncGumroadSubscription } from '../src/services/gumroadSyncService.js';
 import { createGumroadRouter } from '../src/routes/gumroadRoutes.js';
@@ -23,6 +26,7 @@ function sale(id,created_at,extra={}) {
 }
 
 test('billing HTTP → authenticated Gumroad API → PostgreSQL → company access', async t => {
+  t.mock.method(Date,'now',()=>+now);
   const pg=new PGlite();
   // PGlite is a real single-session PostgreSQL engine. Queue clients to emulate
   // the application transaction boundary; CI also runs this suite against pg.
@@ -41,14 +45,17 @@ test('billing HTTP → authenticated Gumroad API → PostgreSQL → company acce
     const previous=queue; let release;queue=new Promise(r=>release=r);await previous;
     return {query:pgQuery,release};
   }};
-  await query('CREATE TABLE companies(id UUID PRIMARY KEY); CREATE TABLE users(id UUID PRIMARY KEY)');
+  const initial=await fs.readFile(new URL('../src/migrations/001_initial_schema.sql',import.meta.url),'utf8');
+  await query(initial.replace('CREATE EXTENSION IF NOT EXISTS pgcrypto;',''));
   const foundation=await fs.readFile(new URL('../src/migrations/022_subscription_payments.sql',import.meta.url),'utf8');
   await query(foundation.replace('CREATE EXTENSION IF NOT EXISTS pgcrypto;',''));
   await query(await fs.readFile(new URL('../src/migrations/026_gumroad_purchase_claims.sql',import.meta.url),'utf8'));
   await ensureGumroadSchema(db);
   await ensureGumroadSchema(db);
-  await query('INSERT INTO companies VALUES ($1),($2)',[company,other]);
-  await query('INSERT INTO users VALUES ($1)',[user]);
+  await query("INSERT INTO companies(id,name) VALUES ($1,'Paid company'),($2,'Demo company')",[company,other]);
+  await query("INSERT INTO users(id,first_name,last_name,email,password_hash) VALUES ($1,'Test','Owner','buyer@example.com','unused')",[user]);
+  await query("INSERT INTO company_members(company_id,user_id,role_id) SELECT $1,$2,id FROM roles WHERE name='owner'",[company,user]);
+  await query("INSERT INTO company_members(company_id,user_id,role_id) SELECT $1,$2,id FROM roles WHERE name='owner'",[other,user]);
   await query("INSERT INTO subscription_plans(id,code,name) VALUES ($1,'enterprise','Enterprise')",[plan]);
   await query(`INSERT INTO subscriptions(id,company_id,plan_id,market,billing_cycle,currency,status,provider,
     provider_subscription_code,current_period_start,current_period_end)
@@ -77,13 +84,33 @@ test('billing HTTP → authenticated Gumroad API → PostgreSQL → company acce
   const fetchSubscriber=id=>fetchVerifiedGumroadSubscriber(id,{token:'test-secret',fetchImpl});
   const options={fetchSale,fetchSubscriber,productId:'enterprise==',now};
   const sync=(db,id)=>syncGumroadSubscription(db,id,options);
+  process.env.JWT_SECRET='integration-tests-only-not-a-production-secret';
+  const { authenticate }=await import('../src/middleware/authMiddleware.js');
+  const { authenticateSocket }=await import('../src/socket/socketAuth.js');
+  const { generateAccessToken }=await import('../src/utils/jwt.js');
+  const originalQuery=applicationPool.query;
+  applicationPool.query=query;
+  const token=generateAccessToken({userId:user,companyId:company});
+  const demoToken=generateAccessToken({userId:user,companyId:other});
   const app=express();app.use(express.json());
+  app.get('/api/projects',authenticate,(_req,res)=>res.sendStatus(200));
+  app.post('/api/projects',authenticate,(_req,res)=>res.sendStatus(200));
+  app.get('/api/payments/subscription',authenticate,(_req,res)=>res.sendStatus(200));
+  app.post('/api/companies/switch',authenticate,(_req,res)=>res.sendStatus(200));
   app.use('/gumroad',createGumroadRouter({db,fetchSale,sync,productId:'enterprise=='}));
   app.get('/company/:id',async(req,res)=>res.status((await loadCompanyAccess(db,req.params.id,+now)).allowed?200:402).end());
   const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   const base=`http://127.0.0.1:${server.address().port}`;
+  const sockets=new Server(server);sockets.use(authenticateSocket);
+  const socketAllowed=()=>new Promise((resolve,reject)=>{
+    const client=socketClient(base,{auth:{token},transports:['websocket'],reconnection:false});
+    const timeout=setTimeout(()=>{client.disconnect();reject(new Error('Socket test timeout'));},3000);
+    client.on('connect',()=>{clearTimeout(timeout);client.disconnect();resolve(true);});
+    client.on('connect_error',error=>{clearTimeout(timeout);client.disconnect();resolve(error.data?.code || error.message);});
+  });
+  const protectedRequest=(path,method='GET',accessToken=token)=>fetch(base+path,{method,headers:{Authorization:`Bearer ${accessToken}`}});
   const ping=async(body)=>fetch(base+'/gumroad/webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  t.after(async()=>{await Promise.all([new Promise(r=>server.close(r)),new Promise(r=>apiServer.close(r))]);if(native)await native.end();await pg.close();});
+  t.after(async()=>{applicationPool.query=originalQuery;await new Promise(r=>sockets.close(r));await new Promise(r=>apiServer.close(r));if(native)await native.end();await pg.close();});
   const state=async()=> (await query('SELECT * FROM subscriptions WHERE id=$1',[subscription])).rows[0];
 
   await t.test('renewal is verified and concurrent/duplicate delivery grants exactly one term',async()=>{
@@ -107,12 +134,20 @@ test('billing HTTP → authenticated Gumroad API → PostgreSQL → company acce
     assert.equal((await state()).status,'past_due');
     assert.ok((await state()).payment_failed_at);
     assert.equal((await fetch(base+'/company/'+company)).status,402);
+    assert.equal((await protectedRequest('/api/projects')).status,402);
+    assert.equal((await protectedRequest('/api/projects','POST')).status,402);
+    assert.equal((await protectedRequest('/api/payments/subscription')).status,200);
+    assert.equal((await protectedRequest('/api/companies/switch','POST')).status,200);
+    assert.equal((await protectedRequest('/api/projects','GET',demoToken)).status,200);
+    assert.equal(await socketAllowed(),'SUBSCRIPTION_REQUIRED');
   });
   await t.test('successful recovery clears failure without fabricating a payment',async()=>{
     sales.push(sale('recovered==','2026-10-15T00:00:00Z'));
     subscriber={...subscriber,status:'alive',failed_at:null,purchase_ids:sales.map(s=>s.id)};
     assert.equal((await ping({sale_id:'recovered=='})).status,200);
     assert.equal((await state()).payment_failed_at,null);
+    assert.equal((await protectedRequest('/api/projects')).status,200);
+    assert.equal(await socketAllowed(),true);
     assert.equal((await fetch(base+'/company/'+company)).status,200);
   });
   await t.test('refund and chargeback persist and remove the corresponding paid coverage',async()=>{
