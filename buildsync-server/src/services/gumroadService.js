@@ -1,3 +1,4 @@
+import { validatePaidPeriod } from "./gumroadLifecycle.js";
 const GUMROAD_API_BASE = "https://api.gumroad.com/v2";
 
 export function normalizeGumroadSale(payload) {
@@ -38,15 +39,10 @@ export async function fetchVerifiedGumroadSale(saleId, { token = process.env.GUM
   return sale;
 }
 
+// The billing intervals below must match the published Gumroad product settings.
+// Reject unknown intervals rather than granting access for an unexpected amount.
 export function validateEnterpriseGumroadSale(sale, {
   productId = process.env.GUMROAD_ENTERPRISE_PRODUCT_ID,
-  amountMinor = process.env.GUMROAD_ENTERPRISE_AMOUNT_MINOR || "500000",
-  currency = "usd",
 } = {}) {
-  if (!productId) throw new Error("GUMROAD_ENTERPRISE_PRODUCT_NOT_CONFIGURED");
-  if (sale.productId !== productId) throw new Error("GUMROAD_PRODUCT_MISMATCH");
-  if (sale.currency !== currency) throw new Error("GUMROAD_CURRENCY_MISMATCH");
-  if (sale.price !== Number(amountMinor)) throw new Error("GUMROAD_AMOUNT_MISMATCH");
-  if (sale.refunded || sale.chargebacked || sale.disputed) throw new Error("GUMROAD_PAYMENT_REVERSED");
-  return true;
+  return validatePaidPeriod(sale, { productId });
 }
