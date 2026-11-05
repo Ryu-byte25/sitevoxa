@@ -87,6 +87,7 @@ export async function createErp(req,res,next){
 export async function updateErp(req,res,next){
   try{
     const s=spec(req);if(!s)return res.status(404).json({success:false,message:"Unknown ERP resource."});
+    if(s.readOnly)return res.status(405).json({success:false,message:"This ERP resource is read-only."});
     if(s.managementOnly&&!isManagement(req))return res.status(403).json({success:false,message:"You do not have access to this ERP resource."});
     if(s.projectScoped&&!isAdmin(req)){
       const current=await pool.query(`SELECT project_id FROM ${s.table} WHERE id=$1 AND company_id=$2 LIMIT 1`,[req.params.id,req.user.companyId]);
