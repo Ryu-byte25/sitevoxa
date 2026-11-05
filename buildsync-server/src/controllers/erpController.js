@@ -54,7 +54,9 @@ function projectAccessClause(startIndex=2){
 export async function listErp(req,res,next){
   try{
     const s=spec(req);if(!s)return res.status(404).json({success:false,message:"Unknown ERP resource."});
+    if(s.readOnly)return res.status(405).json({success:false,message:"This ERP resource is read-only."});
     if(s.managementOnly&&!isManagement(req))return res.status(403).json({success:false,message:"You do not have access to this ERP resource."});
+    if(s.readOnly && !isAdmin(req))return res.status(403).json({success:false,message:"Audit trail access is restricted to administrators."});
     let query=`SELECT * FROM ${s.table} WHERE company_id=$1`,values=[req.user.companyId];
     if(s.projectScoped&&!isAdmin(req)){query+=projectAccessClause(2);values.push(req.user.id);}
     query+=" ORDER BY created_at DESC LIMIT 500";
