@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Building2, Check, Loader2, LockKeyhole, User } from "lucide-react";
 import { useLocation, Link } from "react-router-dom";
-import { activateGumroadAccount, getGumroadActivation, activatePaystackAccount, getPaystackActivation } from "@/services/authService";
+import { activatePaystackAccount, getPaystackActivation } from "@/services/authService";
 
 const inputClass = "h-12 w-full rounded-xl border border-border bg-background/90 px-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60";
 
 export default function ActivateAccount() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const token = params.get("token") || "";\n  const provider = params.get("provider") === "paystack" ? "paystack" : "gumroad";
+  const token = params.get("token") || "";
 
   const [activation, setActivation] = useState(null);
   const [form, setForm] = useState({
@@ -25,7 +25,7 @@ export default function ActivateAccount() {
       setLoading(false);
       return;
     }
-    (provider === "paystack" ? getPaystackActivation(token) : getGumroadActivation(token))
+    getPaystackActivation(token)
       .then((data) => {
         setActivation(data);
         setForm((current) => ({
@@ -52,7 +52,7 @@ export default function ActivateAccount() {
 
     try {
       setSubmitting(true);
-      await (provider === "paystack" ? activatePaystackAccount : activateGumroadAccount)({
+      await activatePaystackAccount({
         token, firstName: form.firstName, lastName: form.lastName, phone: form.phone,
         password: form.password, companyName: form.companyName,
         companyEmail: form.companyEmail, companyPhone: form.companyPhone,
