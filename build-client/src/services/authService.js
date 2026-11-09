@@ -40,18 +40,6 @@ export function isAuthenticated() {
   return Boolean(getToken());
 }
 
-export async function getGumroadActivation(token) {
-  const response = await api.get("/payments/gumroad/activate", { params: { token } });
-  return response.data?.data;
-}
-
-export async function activateGumroadAccount(payload) {
-  const response = await api.post("/payments/gumroad/activate", payload);
-  const data = response.data?.data;
-  if (!data?.token) throw new Error("Activation succeeded but no authentication token was returned.");
-  localStorage.setItem("buildsync-token", data.token);
-  return data;
-}
 
 
 export async function getPaystackActivation(token) {
