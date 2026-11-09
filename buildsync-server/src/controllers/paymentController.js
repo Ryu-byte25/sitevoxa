@@ -255,10 +255,12 @@ export async function handlePaystackWebhook(req, res) {
       await client.query("COMMIT"); return res.sendStatus(200);
     }
     if (transaction.status !== "successful") await activateSubscriptionFromTransaction(client, transaction, event.data);
-    const refreshed = (await client.query("SELECT * FROM payment_transactions WHERE id=$1",[transaction.id])).rows[0];
-    await ensurePaystackActivation({ transaction: refreshed, providerData: event.data, db: client });
     await client.query(`UPDATE payment_webhook_events SET processing_status = 'processed', processed_at = NOW() WHERE id = $1`, [eventInsert.rows[0].id]);
-    await client.query("COMMIT"); return res.sendStatus(200);
+    await client.query("COMMIT");
+    const refreshed = (await pool.query("SELECT * FROM payment_transactions WHERE id=$1",[transaction.id])).rows[0];
+    try { await ensurePaystackActivation({ transaction: refreshed, providerData: event.data }); }
+    catch (activationError) { console.error("Paystack activation provisioning after webhook:", activationError.message); }
+    return res.sendStatus(200);
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     console.error("Paystack webhook error:", error);
