@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, Check, Loader2, LockKeyhole, Mail, Phone, User } from "lucide-react";
+import { Building2, Check, Loader2, LockKeyhole, User } from "lucide-react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { activateGumroadAccount, getGumroadActivation } from "@/services/authService";
 
