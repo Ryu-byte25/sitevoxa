@@ -5,7 +5,6 @@ import { fetchVerifiedGumroadSale, validateEnterpriseGumroadSale } from '../serv
 import { recordGumroadObservation } from '../services/gumroadObservationService.js';
 import { syncGumroadSubscription } from '../services/gumroadSyncService.js';
 import { validGumroadId } from '../services/gumroadBilling.js';
-import { provisionGumroadActivation } from '../services/gumroadActivationService.js';
 
 export function createGumroadRouter({ db=pool, fetchSale=fetchVerifiedGumroadSale,
   sync=syncGumroadSubscription, productId=process.env.GUMROAD_ENTERPRISE_PRODUCT_ID } = {}) {
@@ -19,29 +18,16 @@ export function createGumroadRouter({ db=pool, fetchSale=fetchVerifiedGumroadSal
     }
     try {
       let verifiedSubscriptionId=subscriptionId;
-      let verifiedSale=null;
       if (validGumroadId(saleId)) {
         const sale=await fetchSale(saleId);
-        verifiedSale=sale;
         // Reversals must reach reconciliation; purchase identity and price still checked.
         validateEnterpriseGumroadSale({...sale,refunded:false,disputed:false,chargebacked:false},{productId});
         verifiedSubscriptionId=sale.subscriptionId;
         await recordGumroadObservation(db,sale,'sale_notification');
       }
       // Resource labels, email, amount and dates from Ping never affect entitlements.
-      if (!verifiedSale) throw new Error('GUMROAD_SALE_REQUIRED_FOR_ACTIVATION');
-      const activation = await provisionGumroadActivation({
-        sale: verifiedSale,
-        db,
-        productId,
-      });
       const result=await sync(db,verifiedSubscriptionId,{productId});
-      return res.json({
-        success:true, recorded:true, activated:false,
-        activationUrl:activation.activationUrl,
-        activationExpiresAt:activation.expiresAt,
-        ...result,
-      });
+      return res.json({success:true,recorded:true,activated:false,...result});
     } catch(error) {
       console.error('Gumroad reconciliation failed:',error.message);
       const status=/NOT_CONFIGURED/.test(error.message)?503:
