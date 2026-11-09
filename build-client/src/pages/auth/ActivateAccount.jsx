@@ -7,7 +7,8 @@ const inputClass = "h-12 w-full rounded-xl border border-border bg-background/90
 
 export default function ActivateAccount() {
   const location = useLocation();
-  const params = new URLSearchParams(location.search);\n  const token = params.get("token") || "";\n  const provider = params.get("provider") === "paystack" ? "paystack" : "gumroad";
+  const params = new URLSearchParams(location.search);
+  const token = params.get("token") || "";\n  const provider = params.get("provider") === "paystack" ? "paystack" : "gumroad";
 
   const [activation, setActivation] = useState(null);
   const [form, setForm] = useState({
@@ -24,7 +25,7 @@ export default function ActivateAccount() {
       setLoading(false);
       return;
     }
-    provider === "paystack" ? getPaystackActivation(token) : getGumroadActivation(token)
+    (provider === "paystack" ? getPaystackActivation(token) : getGumroadActivation(token))
       .then((data) => {
         setActivation(data);
         setForm((current) => ({
