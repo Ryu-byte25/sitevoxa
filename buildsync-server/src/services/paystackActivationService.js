@@ -35,8 +35,23 @@ export async function ensurePaystackActivation({ transaction, providerData, db =
       [transaction.id]
     );
     if (existing.rows[0]) {
-      activation = existing.rows[0];
-      await client.query("COMMIT");
+      const existingRow = existing.rows[0];
+      if (existingRow.used_at) {
+        activation = existingRow;
+        await client.query("COMMIT");
+      } else {
+        const rawToken = createRawToken();
+        const refreshed = await client.query(
+          `UPDATE paystack_activation_tokens
+              SET token_hash=$2,expires_at=$3
+            WHERE id=$1
+          RETURNING id,company_id,subscription_id,payment_transaction_id,email,expires_at,created_at`,
+          [existingRow.id, hashToken(rawToken), new Date(Date.now() + 72*60*60*1000)]
+        );
+        activation = { ...refreshed.rows[0], company_name: existingRow.company_name, raw_token: rawToken };
+        shouldSendEmail = true;
+        await client.query("COMMIT");
+      }
     } else {
       const start = providerData?.paid_at ? new Date(providerData.paid_at) : new Date();
       const end = periodEnd(start, transaction.billing_cycle);
