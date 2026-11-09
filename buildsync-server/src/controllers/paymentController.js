@@ -8,6 +8,7 @@ import {
   verifyPaystackTransaction,
   verifyPaystackWebhookSignature,
 } from "../services/paystackService.js";
+import { ensurePaystackActivation } from "../services/paystackActivationService.js";
 
 function paymentError(res, status, message, code) {
   return res.status(status).json({ success: false, message, code });
@@ -77,6 +78,92 @@ async function activateSubscriptionFromTransaction(client, transaction, provider
 
 async function validateSuccessfulProviderPayment(transaction, providerData) {
   return providerData?.status === "success" && providerData?.reference === transaction.provider_reference && String(providerData?.currency || "").toUpperCase() === transaction.currency && Number(providerData?.amount) === Number(transaction.amount_minor);
+}
+
+export async function initializePublicCheckout(req, res) {
+  const client = await pool.connect();
+  let transactionId = null;
+  try {
+    const { email, companyName, planId, billingCycle } = req.body || {};
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      return paymentError(res, 400, "A valid email address is required.", "EMAIL_REQUIRED");
+    }
+    const detectedMarket = resolveCheckoutMarket(req);
+    let resolved;
+    try { resolved = resolvePlanPrice({ planId, market: detectedMarket.market, billingCycle }); }
+    catch (error) { return paymentError(res, 400, "Invalid plan or billing cycle.", error.message); }
+
+    const amountMinor = toMinorUnit(resolved.amount);
+    const reference = createPaymentReference();
+    const callbackUrl = process.env.PAYSTACK_CALLBACK_URL || `${process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:5173"}/payment-success`;
+
+    await client.query("BEGIN");
+    const planResult = await client.query("SELECT id FROM subscription_plans WHERE code=$1 AND is_active=TRUE LIMIT 1",[resolved.planId]);
+    if (!planResult.rows[0]) { await client.query("ROLLBACK"); return paymentError(res,400,"This subscription plan is unavailable.","PLAN_UNAVAILABLE"); }
+
+    const company = await client.query(
+      "INSERT INTO companies (name,email) VALUES ($1,$2) RETURNING id,name,email",
+      [String(companyName || "SiteVoxa Workspace").trim().slice(0,180) || "SiteVoxa Workspace", normalizedEmail]
+    );
+    const inserted = await client.query(
+      `INSERT INTO payment_transactions
+       (company_id,plan_id,provider,provider_reference,market,billing_cycle,currency,amount_minor,status,customer_email)
+       VALUES ($1,$2,'paystack',$3,$4,$5,$6,$7,'initialized',$8) RETURNING id`,
+      [company.rows[0].id,planResult.rows[0].id,reference,resolved.market,resolved.billingCycle,resolved.currency,amountMinor,normalizedEmail]
+    );
+    transactionId = inserted.rows[0].id;
+    await client.query("COMMIT");
+
+    const paystack = await initializePaystackTransaction({
+      email: normalizedEmail, amountMinor, currency: resolved.currency, reference, callbackUrl,
+      metadata: { sitevoxaTransactionId: transactionId, companyId: company.rows[0].id, planId: resolved.planId, market: resolved.market, billingCycle: resolved.billingCycle }
+    });
+    return res.status(201).json({success:true,checkout:{
+      reference, authorizationUrl:paystack.authorization_url, accessCode:paystack.access_code,
+      plan:resolved.planName, market:resolved.market,billingCycle:resolved.billingCycle,currency:resolved.currency,amount:resolved.amount
+    }});
+  } catch(error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    if (transactionId) await pool.query("UPDATE payment_transactions SET status='failed',updated_at=NOW() WHERE id=$1 AND status='initialized'",[transactionId]).catch(()=>{});
+    console.error("Public Paystack checkout error:",error);
+    return paymentError(res,502,"Unable to start checkout right now.","CHECKOUT_INITIALIZATION_FAILED");
+  } finally { client.release(); }
+}
+
+export async function verifyPublicCheckout(req, res) {
+  try {
+    const reference = String(req.params.reference || "").trim();
+    if (!reference) return paymentError(res,400,"Payment reference is required.","REFERENCE_REQUIRED");
+    const result = await pool.query(
+      "SELECT pt.*,sp.code AS plan_code FROM payment_transactions pt JOIN subscription_plans sp ON sp.id=pt.plan_id WHERE pt.provider='paystack' AND pt.provider_reference=$1 LIMIT 1",
+      [reference]
+    );
+    const transaction = result.rows[0];
+    if (!transaction) return paymentError(res,404,"Payment transaction not found.","PAYMENT_NOT_FOUND");
+
+    let providerData = null;
+    if (transaction.status !== "successful") {
+      providerData = await verifyPaystackTransaction(reference);
+      if (!await validateSuccessfulProviderPayment(transaction,providerData)) {
+        return res.status(202).json({success:false,message:"Payment has not been verified as successful.",payment:{reference,status:providerData?.status||transaction.status}});
+      }
+      const client = await pool.connect();
+      try { await client.query("BEGIN"); await activateSubscriptionFromTransaction(client,transaction,providerData); await client.query("COMMIT"); }
+      catch(error){ await client.query("ROLLBACK").catch(()=>{}); throw error; }
+      finally { client.release(); }
+    } else {
+      const payload = transaction.provider_payload;
+      providerData = typeof payload === "string" ? JSON.parse(payload) : payload;
+    }
+
+    const fresh = (await pool.query("SELECT * FROM payment_transactions WHERE id=$1",[transaction.id])).rows[0];
+    const activation = await ensurePaystackActivation({transaction:fresh,providerData});
+    return res.json({success:true,payment:{reference,status:"successful"},activation});
+  } catch(error) {
+    console.error("Public Paystack verification error:",error);
+    return paymentError(res,502,"Unable to verify payment right now.","PAYMENT_VERIFICATION_FAILED");
+  }
 }
 
 export async function initializeCheckout(req, res) {
@@ -168,6 +255,8 @@ export async function handlePaystackWebhook(req, res) {
       await client.query("COMMIT"); return res.sendStatus(200);
     }
     if (transaction.status !== "successful") await activateSubscriptionFromTransaction(client, transaction, event.data);
+    const refreshed = (await client.query("SELECT * FROM payment_transactions WHERE id=$1",[transaction.id])).rows[0];
+    await ensurePaystackActivation({ transaction: refreshed, providerData: event.data, db: client });
     await client.query(`UPDATE payment_webhook_events SET processing_status = 'processed', processed_at = NOW() WHERE id = $1`, [eventInsert.rows[0].id]);
     await client.query("COMMIT"); return res.sendStatus(200);
   } catch (error) {
