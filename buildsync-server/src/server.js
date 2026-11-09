@@ -37,6 +37,7 @@ import paymentRoutes from "./routes/paymentRoutes.js";
 import gumroadRoutes from "./routes/gumroadRoutes.js";
 import gumroadClaimRoutes from "./routes/gumroadClaimRoutes.js";
 import gumroadActivationRoutes from "./routes/gumroadActivationRoutes.js";
+import paystackActivationRoutes from "./routes/paystackActivationRoutes.js";
 import {
   verifyAccessToken,
 } from "./utils/jwt.js";
@@ -292,6 +293,7 @@ app.use(
 app.use("/api/payments/gumroad", gumroadRoutes);
 app.use("/api/payments/gumroad", gumroadClaimRoutes);
 app.use("/api/payments/gumroad/activate", gumroadActivationRoutes);
+app.use("/api/payments/paystack/activate", paystackActivationRoutes);
 
 
 
