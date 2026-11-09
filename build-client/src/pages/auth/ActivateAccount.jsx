@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { Building2, Check, Loader2, LockKeyhole, User } from "lucide-react";
-import { useLocation, useNavigate, Link } from "react-router-dom";
+import { useLocation, Link } from "react-router-dom";
 import { activateGumroadAccount, getGumroadActivation } from "@/services/authService";
 
 const inputClass = "h-12 w-full rounded-xl border border-border bg-background/90 px-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60";
 
 export default function ActivateAccount() {
   const location = useLocation();
-  const navigate = useNavigate();
   const token = new URLSearchParams(location.search).get("token") || "";
 
   const [activation, setActivation] = useState(null);
