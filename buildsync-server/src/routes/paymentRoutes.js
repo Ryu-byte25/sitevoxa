@@ -5,6 +5,8 @@ import {
   handlePaystackWebhook,
   initializeCheckout,
   verifyCheckout,
+  initializePublicCheckout,
+  verifyPublicCheckout,
 } from "../controllers/paymentController.js";
 import {
   getCurrentSubscription,
@@ -15,6 +17,8 @@ const router = express.Router();
 
 router.get("/market", getPricingMarket);
 router.post("/webhook", handlePaystackWebhook);
+router.post("/public/checkout", initializePublicCheckout);
+router.get("/public/verify/:reference", verifyPublicCheckout);
 
 router.get("/subscription", authenticate, getCurrentSubscription);
 router.get("/history", authenticate, authorize("owner", "admin"), getPaymentHistory);
