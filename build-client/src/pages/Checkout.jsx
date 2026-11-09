@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
 import api from "@/services/api";
 import { initializePublicCheckout } from "@/services/billingService";
@@ -12,9 +12,10 @@ const plans = [
 
 export default function Checkout() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [market,setMarket] = useState({market:"international",currency:"USD"});
-  const [plan,setPlan] = useState("professional");
-  const [billingCycle,setBillingCycle] = useState("annual");
+  const [plan,setPlan] = useState(() => ["starter","professional","business"].includes(searchParams.get("plan")) ? searchParams.get("plan") : "professional");
+  const [billingCycle,setBillingCycle] = useState(() => ["monthly","annual"].includes(searchParams.get("billing")) ? searchParams.get("billing") : "annual");
   const [email,setEmail] = useState("");
   const [companyName,setCompanyName] = useState("");
   const [loading,setLoading] = useState(false);
