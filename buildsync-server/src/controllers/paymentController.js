@@ -86,7 +86,7 @@ export async function initializePublicCheckout(req, res) {
   try {
     const { email, companyName, planId, billingCycle } = req.body || {};
     const normalizedEmail = String(email || "").trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return paymentError(res, 400, "A valid email address is required.", "EMAIL_REQUIRED");
     }
     const detectedMarket = resolveCheckoutMarket(req);
