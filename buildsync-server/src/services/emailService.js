@@ -76,3 +76,27 @@ export const sendDemoRequestConfirmation = async ({ name, email, company }) => {
   const textContent = `Demo request received\n\nHi ${name || "there"},\n\nThanks for your interest in SiteVoxa. We've received the demo request for ${company || "your company"}.\n\nWe'll follow up to learn about your projects and prepare a walkthrough around the way your team works.\n\nSiteVoxa\nConstruction operations, connected.`;
   return sendEmail({ to: email, toName: name, subject, htmlContent, textContent });
 };
+
+export const sendGumroadActivationEmail = async ({ recipientEmail, activationUrl, expiresInHours = 72 }) => {
+  if (!recipientEmail) throw new Error("Recipient email is required.");
+  if (!activationUrl) throw new Error("Activation URL is required.");
+  const safeUrl = escapeHtml(activationUrl);
+  const subject = "Your SiteVoxa ERP is ready";
+  const htmlContent = `<!doctype html><html><body style="margin:0;background:#f4f7f5;font-family:Arial,sans-serif;color:#17352a">
+    <div style="padding:36px 16px"><div style="max-width:620px;margin:auto;background:#fff;border:1px solid #dce7df;border-radius:16px;overflow:hidden">
+      <div style="padding:26px 30px;background:#0b3b2d;color:#fff"><h1 style="margin:0">SiteVoxa</h1></div>
+      <div style="padding:30px"><h2 style="margin-top:0">Your ERP workspace is ready.</h2>
+      <p>Your SiteVoxa payment has been verified and your private ERP workspace has been created.</p>
+      <p style="margin:28px 0"><a href="${safeUrl}" style="display:inline-block;padding:14px 24px;background:#0b3b2d;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Create your account</a></p>
+      <p style="color:#718178">This activation link expires in ${expiresInHours} hours and can only be used once.</p>
+      </div></div></div></body></html>`;
+  const textContent = `Your SiteVoxa ERP is ready.
+
+Your payment has been verified and your private ERP workspace has been created.
+
+Create your account:
+${activationUrl}
+
+This activation link expires in ${expiresInHours} hours and can only be used once.`;
+  return sendEmail({ to: recipientEmail, subject, htmlContent, textContent });
+};
