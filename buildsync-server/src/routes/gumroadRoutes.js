@@ -5,6 +5,7 @@ import { fetchVerifiedGumroadSale, validateEnterpriseGumroadSale } from '../serv
 import { recordGumroadObservation } from '../services/gumroadObservationService.js';
 import { syncGumroadSubscription } from '../services/gumroadSyncService.js';
 import { validGumroadId } from '../services/gumroadBilling.js';
+import { provisionGumroadActivation } from '../services/gumroadActivationService.js';
 
 export function createGumroadRouter({ db=pool, fetchSale=fetchVerifiedGumroadSale,
   sync=syncGumroadSubscription, productId=process.env.GUMROAD_ENTERPRISE_PRODUCT_ID } = {}) {
@@ -26,8 +27,18 @@ export function createGumroadRouter({ db=pool, fetchSale=fetchVerifiedGumroadSal
         await recordGumroadObservation(db,sale,'sale_notification');
       }
       // Resource labels, email, amount and dates from Ping never affect entitlements.
+      const activation = await provisionGumroadActivation({
+        sale: await fetchSale(validGumroadId(saleId) ? saleId : null),
+        db,
+        productId,
+      });
       const result=await sync(db,verifiedSubscriptionId,{productId});
-      return res.json({success:true,recorded:true,activated:false,...result});
+      return res.json({
+        success:true, recorded:true, activated:false,
+        activationUrl:activation.activationUrl,
+        activationExpiresAt:activation.expiresAt,
+        ...result,
+      });
     } catch(error) {
       console.error('Gumroad reconciliation failed:',error.message);
       const status=/NOT_CONFIGURED/.test(error.message)?503:
