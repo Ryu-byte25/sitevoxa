@@ -19,16 +19,19 @@ export function createGumroadRouter({ db=pool, fetchSale=fetchVerifiedGumroadSal
     }
     try {
       let verifiedSubscriptionId=subscriptionId;
+      let verifiedSale=null;
       if (validGumroadId(saleId)) {
         const sale=await fetchSale(saleId);
+        verifiedSale=sale;
         // Reversals must reach reconciliation; purchase identity and price still checked.
         validateEnterpriseGumroadSale({...sale,refunded:false,disputed:false,chargebacked:false},{productId});
         verifiedSubscriptionId=sale.subscriptionId;
         await recordGumroadObservation(db,sale,'sale_notification');
       }
       // Resource labels, email, amount and dates from Ping never affect entitlements.
+      if (!verifiedSale) throw new Error('GUMROAD_SALE_REQUIRED_FOR_ACTIVATION');
       const activation = await provisionGumroadActivation({
-        sale: await fetchSale(validGumroadId(saleId) ? saleId : null),
+        sale: verifiedSale,
         db,
         productId,
       });
