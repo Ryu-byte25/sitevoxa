@@ -3,6 +3,7 @@ import express from "express";
 import {
   list,
   create,
+  resendInvitation,
   remove,
 } from "../controllers/companyMemberController.js";
 
@@ -53,6 +54,12 @@ router.post(
  *
  * memberId = company_members.id
  */
+router.post(
+  "/:memberId/resend-invitation",
+  requireAdmin,
+  resendInvitation
+);
+
 router.delete(
   "/:memberId",
   requireAdmin,
