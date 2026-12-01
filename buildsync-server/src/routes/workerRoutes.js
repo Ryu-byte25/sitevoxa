@@ -2,6 +2,8 @@ import express from "express";
 import {
   getWorkersController,
   getWorkerSummaryController,
+  getMyWorkerProjectsController,
+  getMyWorkerTasksController,
   getAvailableWorkerMembersController,
   getWorkerController,
   createWorkerController,
@@ -15,6 +17,8 @@ router.use(authenticate);
 
 // Directory visibility is available to operational company roles. Worker
 // mutations are management actions and are deliberately more restrictive.
+router.get("/me/projects", authorize("worker"), getMyWorkerProjectsController);
+router.get("/me/tasks", authorize("worker"), getMyWorkerTasksController);
 router.get("/summary", authorize("owner", "admin", "project_manager", "site_engineer"), getWorkerSummaryController);
 router.get("/available-members", authorize("owner", "admin", "project_manager"), getAvailableWorkerMembersController);
 router.get("/", authorize("owner", "admin", "project_manager", "site_engineer"), getWorkersController);
