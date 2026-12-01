@@ -15,7 +15,7 @@ useNavigate,
 useSearchParams,
 } from "react-router-dom";
 
-import api from "@/services/api";
+import api, { setAuthToken } from "@/services/api";
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
@@ -226,7 +226,7 @@ if (password !== confirmPassword) {
 try {
   setAcceptLoading(true);
 
-  await api.post(
+  const response = await api.post(
     "/invitations/accept",
     {
       token,
@@ -235,7 +235,20 @@ try {
     }
   );
 
+  const data = response?.data?.data;
+
+  if (!data?.token) {
+    throw new Error(
+      "Your account was activated, but SiteVoxa could not start your session. Please sign in manually."
+    );
+  }
+
+  setAuthToken(data.token);
   setAccepted(true);
+
+  window.setTimeout(() => {
+    window.location.replace("/");
+  }, 900);
 } catch (error) {
   console.error(
     "Invitation acceptance failed:",
