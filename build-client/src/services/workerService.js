@@ -17,6 +17,28 @@ function getResponseData(
 
 
 /* =========================================================
+   GET MY WORKER PROJECTS
+========================================================= */
+
+export async function getMyWorkerProjects() {
+  const response = await api.get("/workers/me/projects");
+  const data = getResponseData(response);
+  return Array.isArray(data) ? data : [];
+}
+
+
+/* =========================================================
+   GET MY WORKER TASKS
+========================================================= */
+
+export async function getMyWorkerTasks() {
+  const response = await api.get("/workers/me/tasks");
+  const data = getResponseData(response);
+  return Array.isArray(data) ? data : [];
+}
+
+
+/* =========================================================
    GET WORKERS
 ========================================================= */
 
