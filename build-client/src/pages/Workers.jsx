@@ -220,8 +220,23 @@ function WorkerModal({
   const isEditing = Boolean(worker);
 
   const [
-    companyMemberId,
-    setCompanyMemberId,
+    firstName,
+    setFirstName,
+  ] = useState("");
+
+  const [
+    lastName,
+    setLastName,
+  ] = useState("");
+
+  const [
+    email,
+    setEmail,
+  ] = useState("");
+
+  const [
+    phone,
+    setPhone,
   ] = useState("");
 
   const [
@@ -261,9 +276,10 @@ function WorkerModal({
 
     setError("");
 
-    setCompanyMemberId(
-      worker?.company_member_id || ""
-    );
+    setFirstName(worker?.first_name || "");
+    setLastName(worker?.last_name || "");
+    setEmail(worker?.email || "");
+    setPhone(worker?.phone || "");
 
     setTrade(
       worker?.trade || ""
@@ -300,11 +316,18 @@ function WorkerModal({
 
     setError("");
 
-    if (!isEditing && !companyMemberId) {
-      setError(
-        "Please select a company member."
-      );
+    if (!isEditing && !firstName.trim()) {
+      setError("First name is required.");
+      return;
+    }
 
+    if (!isEditing && !lastName.trim()) {
+      setError("Last name is required.");
+      return;
+    }
+
+    if (!isEditing && !email.trim()) {
+      setError("Email is required.");
       return;
     }
 
@@ -770,9 +793,6 @@ export default function Workers() {
 
   async function handleOpenCreate() {
     setEditingWorker(null);
-
-    await loadAvailableMembers();
-
     setModalOpen(true);
   }
 
@@ -819,10 +839,38 @@ export default function Workers() {
             )
         );
       } else {
-        const created =
-          await createWorker(
-            payload
+        const {
+          firstName,
+          lastName,
+          email,
+          phone,
+          ...workerPayload
+        } = payload;
+
+        const member =
+          await createCompanyMember({
+            firstName,
+            lastName,
+            email,
+            phone,
+            role: "worker",
+          });
+
+        const companyMemberId =
+          member?.company_member_id ||
+          member?.id;
+
+        if (!companyMemberId) {
+          throw new Error(
+            "The worker account was created, but no company member ID was returned."
           );
+        }
+
+        const created =
+          await createWorker({
+            ...workerPayload,
+            companyMemberId,
+          });
 
         setWorkers(
           (current) => [
@@ -830,6 +878,14 @@ export default function Workers() {
             ...current,
           ]
         );
+
+        if (
+          member?.invitationEmailSent === false
+        ) {
+          setError(
+            "Worker added, but the invitation email could not be sent. You can retry the invitation from the company members directory."
+          );
+        }
       }
 
       setModalOpen(false);
