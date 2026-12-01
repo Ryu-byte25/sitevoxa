@@ -2,6 +2,8 @@ import {
   getWorkers,
   getWorkerById,
   getWorkerSummary,
+  getMyWorkerProjects,
+  getMyWorkerTasks,
   getAvailableWorkerMembers,
   createWorker,
   updateWorker,
