@@ -16,15 +16,52 @@ const escapeHtml = (value = "") => String(value)
   .replace(/"/g, "&quot;")
   .replace(/'/g, "&#039;");
 
-const sendEmail = ({ to, toName, subject, htmlContent, textContent, replyTo }) =>
-  brevo.transactionalEmails.sendTransacEmail({
-    subject,
-    htmlContent,
-    textContent,
-    sender: { name: senderName, email: senderEmail },
-    to: [{ email: to, name: toName || undefined }],
-    ...(replyTo ? { replyTo } : {}),
-  });
+const maskEmail = (email = "") => {
+  const [local = "", domain = ""] = String(email).split("@");
+  if (!local || !domain) return "[invalid-email]";
+  const visible = local.length <= 2 ? local.charAt(0) : local.slice(0, 2);
+  return `${visible}***@${domain}`;
+};
+
+const sanitizeBrevoError = (error) => ({
+  name: error?.name || "Error",
+  message: error?.message || "Unknown email provider error",
+  statusCode:
+    error?.statusCode ??
+    error?.response?.statusCode ??
+    error?.response?.status ??
+    null,
+  code: error?.code || error?.response?.body?.code || null,
+  providerMessage:
+    error?.response?.body?.message ||
+    error?.body?.message ||
+    null,
+});
+
+const extractMessageId = (result) =>
+  result?.messageId ||
+  result?.message_id ||
+  result?.body?.messageId ||
+  result?.body?.message_id ||
+  null;
+
+const sendEmail = async ({ to, toName, subject, htmlContent, textContent, replyTo }) => {
+  try {
+    const result =
+      await brevo.transactionalEmails.sendTransacEmail({
+        subject,
+        htmlContent,
+        textContent,
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: to, name: toName || undefined }],
+        ...(replyTo ? { replyTo } : {}),
+      });
+
+    return result;
+  } catch (error) {
+    throw error;
+  }
+};
 
 export const sendCompanyInvitationEmail = async ({ recipientEmail, recipientName, companyName, roleName, invitationUrl, expiresInDays = 7 }) => {
   if (!recipientEmail) throw new Error("Recipient email is required.");
@@ -37,7 +74,35 @@ export const sendCompanyInvitationEmail = async ({ recipientEmail, recipientName
   const subject = `You're invited to join ${companyName} on SiteVoxa`;
   const htmlContent = `<!doctype html><html><body style="margin:0;background:#f5f7fb;font-family:Arial,sans-serif;color:#1f2937"><div style="padding:40px 16px"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden"><div style="padding:28px 32px;background:#111827;color:#fff"><h1 style="margin:0;font-size:24px">SiteVoxa</h1></div><div style="padding:32px"><h2>You're invited to join SiteVoxa</h2><p>Hi ${safeRecipientName},</p><p>You've been invited to join <strong>${safeCompanyName}</strong> on SiteVoxa as a <strong>${safeRoleName}</strong>.</p><p style="margin:28px 0"><a href="${safeUrl}" style="display:inline-block;padding:14px 24px;background:#111827;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Accept Invitation</a></p><p style="color:#6b7280">This invitation expires in ${expiresInDays} days.</p></div></div></div></body></html>`;
   const textContent = `You're invited to join SiteVoxa\n\nHi ${recipientName || "there"},\n\nYou've been invited to join ${companyName || "your company"} on SiteVoxa as a ${roleName || "Member"}.\n\nAccept your invitation here:\n${invitationUrl}\n\nThis invitation expires in ${expiresInDays} days.`;
-  return sendEmail({ to: recipientEmail, toName: recipientName, subject, htmlContent, textContent });
+  console.info("[EMAIL] Sending company invitation", {
+    recipient: maskEmail(recipientEmail),
+    sender: maskEmail(senderEmail),
+    company: companyName,
+    role: roleName,
+  });
+
+  try {
+    const result = await sendEmail({
+      to: recipientEmail,
+      toName: recipientName,
+      subject,
+      htmlContent,
+      textContent,
+    });
+
+    console.info("[EMAIL] Brevo accepted company invitation", {
+      recipient: maskEmail(recipientEmail),
+      messageId: extractMessageId(result),
+    });
+
+    return result;
+  } catch (error) {
+    console.error("[EMAIL] Brevo rejected company invitation", {
+      recipient: maskEmail(recipientEmail),
+      ...sanitizeBrevoError(error),
+    });
+    throw error;
+  }
 };
 
 export const sendPasswordResetEmail = async ({ recipientEmail, recipientName, resetUrl, expiresInMinutes = 30 }) => {
