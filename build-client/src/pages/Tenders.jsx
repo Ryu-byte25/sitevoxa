@@ -450,7 +450,7 @@ function TenderModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Close tender form"
@@ -458,16 +458,16 @@ function TenderModal({
         className="absolute inset-0 cursor-default"
       />
 
-      <div className="relative z-10 flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
+      <div className="relative z-10 flex h-[96dvh] max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-3xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-6 sm:py-4">
           <div>
-            <h2 className="text-xl font-bold">
+            <h2 className="text-lg font-bold sm:text-xl">
               {mode === "edit"
                 ? "Edit tender"
                 : "New tender"}
             </h2>
 
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 max-w-[260px] text-xs leading-5 text-muted-foreground sm:max-w-none sm:text-sm">
               {mode === "edit"
                 ? "Update tender and bid information."
                 : "Add a tender to the SiteVoxa pipeline."}
@@ -477,7 +477,7 @@ function TenderModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
           >
             <X size={19} />
           </button>
@@ -485,9 +485,9 @@ function TenderModal({
 
         <form
           onSubmit={onSubmit}
-          className="overflow-y-auto"
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
         >
-          <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+          <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:gap-5 sm:p-6">
             <Field
               label="Tender title"
               required
@@ -715,12 +715,12 @@ function TenderModal({
             </Field>
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-border bg-muted/20 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/20 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
+              className="min-h-10 w-full rounded-xl border border-border px-4 py-2.5 text-sm font-semibold transition hover:bg-muted disabled:opacity-50 sm:w-auto"
             >
               Cancel
             </button>
@@ -728,7 +728,7 @@ function TenderModal({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {saving ? (
                 <Loader2
