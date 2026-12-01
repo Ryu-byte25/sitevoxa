@@ -641,6 +641,163 @@ export async function createCompanyMember({
   }
 }
 
+
+/*
+|--------------------------------------------------------------------------
+| RESEND COMPANY INVITATION
+|--------------------------------------------------------------------------
+*/
+
+export async function resendCompanyInvitation({
+  companyId,
+  companyMemberId,
+}) {
+  if (!companyId || !companyMemberId) {
+    throw createError(
+      "Company and member IDs are required.",
+      400,
+      "COMPANY_MEMBER_ID_REQUIRED"
+    );
+  }
+
+  const client = await pool.connect();
+
+  let invitationEmailData = null;
+
+  try {
+    await client.query("BEGIN");
+
+    const memberResult = await client.query(
+      `
+      SELECT
+        cm.id AS company_member_id,
+        cm.company_id,
+        cm.user_id,
+        u.first_name,
+        u.last_name,
+        u.email,
+        u.is_active,
+        r.id AS role_id,
+        r.name AS role_name,
+        c.name AS company_name
+      FROM company_members cm
+      INNER JOIN users u ON u.id = cm.user_id
+      INNER JOIN roles r ON r.id = cm.role_id
+      INNER JOIN companies c ON c.id = cm.company_id
+      WHERE cm.id = $1
+        AND cm.company_id = $2
+      LIMIT 1
+      FOR UPDATE
+      `,
+      [companyMemberId, companyId]
+    );
+
+    if (memberResult.rows.length === 0) {
+      throw createError(
+        "Company member not found.",
+        404,
+        "COMPANY_MEMBER_NOT_FOUND"
+      );
+    }
+
+    const member = memberResult.rows[0];
+
+    if (member.is_active) {
+      throw createError(
+        "This member has already activated their account.",
+        400,
+        "INVITATION_NOT_NEEDED"
+      );
+    }
+
+    await client.query(
+      `
+      UPDATE company_invitations
+      SET revoked_at = NOW()
+      WHERE company_id = $1
+        AND user_id = $2
+        AND accepted_at IS NULL
+        AND revoked_at IS NULL
+      `,
+      [companyId, member.user_id]
+    );
+
+    const rawToken = generateInvitationToken();
+    const tokenHash = hashInvitationToken(rawToken);
+    const expiresAt = new Date(
+      Date.now() +
+        INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1000
+    );
+
+    await client.query(
+      `
+      INSERT INTO company_invitations (
+        company_id,
+        user_id,
+        role_id,
+        token_hash,
+        expires_at
+      )
+      VALUES ($1, $2, $3, $4, $5)
+      `,
+      [
+        companyId,
+        member.user_id,
+        member.role_id,
+        tokenHash,
+        expiresAt,
+      ]
+    );
+
+    const frontendUrl = process.env.FRONTEND_URL?.replace(/\/+$/, "");
+
+    if (!frontendUrl) {
+      throw createError(
+        "FRONTEND_URL is not configured.",
+        500,
+        "FRONTEND_URL_NOT_CONFIGURED"
+      );
+    }
+
+    invitationEmailData = {
+      recipientEmail: member.email,
+      recipientName: `${member.first_name} ${member.last_name}`.trim(),
+      companyName: member.company_name,
+      roleName: member.role_name,
+      invitationUrl:
+        `${frontendUrl}/accept-invitation?token=${encodeURIComponent(rawToken)}`,
+      expiresInDays: INVITATION_EXPIRY_DAYS,
+    };
+
+    await client.query("COMMIT");
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch (rollbackError) {
+      console.error("Invitation resend rollback failed:", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  try {
+    await sendCompanyInvitationEmail(invitationEmailData);
+    return {
+      invitationEmailSent: true,
+      invitationExpiresAt: new Date(
+        Date.now() + INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1000
+      ),
+    };
+  } catch (emailError) {
+    console.error("Company invitation resend email failed:", emailError);
+    return {
+      invitationEmailSent: false,
+      invitationEmailError:
+        "The invitation was regenerated, but the email could not be sent.",
+    };
+  }
+}
+
+
 /*
 |--------------------------------------------------------------------------
 | DELETE / REMOVE COMPANY MEMBER
