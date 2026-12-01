@@ -476,7 +476,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
           ================================================= */}
 
           {isNotificationOpen && (
-            <div className="absolute right-0 top-14 z-50 w-[calc(100vw-1.5rem)] max-w-[390px] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl">
+            <div className="fixed left-3 right-3 top-[72px] z-50 w-auto overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-14 sm:w-[390px] sm:max-w-[calc(100vw-2rem)]">
               {/* Panel Header */}
 
               <div className="flex items-center justify-between border-b border-border px-5 py-4">
