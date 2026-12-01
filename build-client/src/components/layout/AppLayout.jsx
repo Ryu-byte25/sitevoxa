@@ -4,6 +4,8 @@ import { Outlet, useLocation } from "react-router-dom";
 
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import WorkerPortalLayout from "./WorkerPortalLayout";
+import { useAuth } from "@/context/AuthContext";
 
 const pageVariants = {
   initial: {
@@ -30,6 +32,7 @@ const pageTransition = {
 
 export default function AppLayout() {
   const location = useLocation();
+  const { isWorker } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
