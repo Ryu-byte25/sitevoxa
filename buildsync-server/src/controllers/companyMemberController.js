@@ -1,6 +1,7 @@
 import {
   getCompanyMembers,
   createCompanyMember,
+  resendCompanyInvitation,
   deleteCompanyMember,
 } from "../services/companyMemberService.js";
 
@@ -318,6 +319,57 @@ export async function create(
     });
   }
 }
+
+
+/*
+|--------------------------------------------------------------------------
+| RESEND COMPANY INVITATION
+|--------------------------------------------------------------------------
+*/
+
+export async function resendInvitation(req, res) {
+  try {
+    const { memberId } = req.params;
+
+    if (!memberId?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Company member ID is required.",
+        code: "COMPANY_MEMBER_ID_REQUIRED",
+      });
+    }
+
+    const result = await resendCompanyInvitation({
+      companyId: req.user.companyId,
+      companyMemberId: memberId.trim(),
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: result.invitationEmailSent
+        ? "Invitation email sent successfully."
+        : "Invitation was regenerated, but the email could not be sent.",
+      data: result,
+    });
+  } catch (error) {
+    console.error("Resend company invitation error:", error);
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+        code: error.code,
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to resend company invitation.",
+      code: "COMPANY_INVITATION_RESEND_FAILED",
+    });
+  }
+}
+
 
 /*
 |--------------------------------------------------------------------------
