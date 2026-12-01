@@ -620,6 +620,22 @@ export async function createCompanyMember({
     } else {
       member.invitationEmailSent =
         false;
+
+      member.invitationEmailSkippedReason =
+        member.is_active
+          ? "EXISTING_ACTIVE_USER"
+          : "NO_INVITATION_DATA";
+
+      console.info("[INVITATION] Email not sent", {
+        reason: member.invitationEmailSkippedReason,
+        recipient: member.email
+          ? String(member.email).replace(
+              /^(.{1,2}).*(@.*)$/,
+              "$1***$2"
+            )
+          : "[missing]",
+        companyMemberId: member.company_member_id,
+      });
     }
 
     return member;
