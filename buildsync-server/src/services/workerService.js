@@ -654,6 +654,53 @@ export async function createWorker({
 }
 
 
+
+
+/* =========================================================
+   GET CURRENT WORKER PROJECTS
+========================================================= */
+
+export async function getMyWorkerProjects({ userId, companyId }) {
+  const result = await pool.query(`
+    SELECT DISTINCT
+      p.*,
+      pm.id AS project_member_id
+    FROM workers w
+    INNER JOIN company_members cm ON cm.id = w.company_member_id
+    INNER JOIN project_members pm ON pm.company_member_id = cm.id
+    INNER JOIN projects p ON p.id = pm.project_id
+    WHERE cm.user_id = $1
+      AND w.company_id = $2
+      AND p.company_id = $2
+    ORDER BY p.created_at DESC
+  `, [userId, companyId]);
+  return result.rows;
+}
+
+/* =========================================================
+   GET CURRENT WORKER TASKS
+========================================================= */
+
+export async function getMyWorkerTasks({ userId, companyId }) {
+  const result = await pool.query(`
+    SELECT
+      t.*,
+      p.name AS project_name,
+      p.location AS project_location
+    FROM tasks t
+    INNER JOIN project_members pm ON pm.id = t.assigned_project_member_id
+    INNER JOIN company_members cm ON cm.id = pm.company_member_id
+    INNER JOIN projects p ON p.id = pm.project_id
+    WHERE cm.user_id = $1
+      AND p.company_id = $2
+    ORDER BY
+      CASE WHEN t.status = 'completed' THEN 2 ELSE 1 END,
+      t.due_date ASC NULLS LAST,
+      t.created_at DESC
+  `, [userId, companyId]);
+  return result.rows;
+}
+
 /* =========================================================
    UPDATE WORKER
 ========================================================= */
