@@ -7,6 +7,10 @@ import {
   sendCompanyInvitationEmail,
 } from "./emailService.js";
 
+import {
+  generateAccessToken,
+} from "../utils/jwt.js";
+
 /* =========================================================
    CONFIGURATION
 ========================================================= */
@@ -639,10 +643,23 @@ export async function acceptInvitation({
     );
 
     /* -------------------------------------------------------
+       GENERATE AUTHENTICATION TOKEN
+    ------------------------------------------------------- */
+
+    const authToken =
+      generateAccessToken({
+        userId: invitation.user_id,
+        companyId: invitation.company_id,
+        roleId: invitation.role_id,
+        role: String(role.name || "").trim().toLowerCase(),
+      });
+
+    /* -------------------------------------------------------
        RETURN SUCCESS
     ------------------------------------------------------- */
 
     return {
+      token: authToken,
       user: {
         id:
           user.id,
