@@ -37,6 +37,86 @@ function getErrorMessage(
 
 
 /* =========================================================
+   GET MY WORKER PROJECTS
+   GET /api/workers/me/projects
+========================================================= */
+
+export async function getMyWorkerProjectsController(req, res) {
+  try {
+    const userId = req.user.userId || req.user.id;
+    const companyId = req.user.companyId;
+
+    if (!userId || !companyId) {
+      return res.status(400).json({
+        success: false,
+        message: "Worker identity and company are required.",
+      });
+    }
+
+    const projects = await getMyWorkerProjects({
+      userId,
+      companyId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: projects,
+    });
+  } catch (error) {
+    console.error("Get my worker projects error:", error);
+
+    return res.status(getErrorStatusCode(error)).json({
+      success: false,
+      message: getErrorMessage(
+        error,
+        "Unable to retrieve your assigned projects."
+      ),
+    });
+  }
+}
+
+
+/* =========================================================
+   GET MY WORKER TASKS
+   GET /api/workers/me/tasks
+========================================================= */
+
+export async function getMyWorkerTasksController(req, res) {
+  try {
+    const userId = req.user.userId || req.user.id;
+    const companyId = req.user.companyId;
+
+    if (!userId || !companyId) {
+      return res.status(400).json({
+        success: false,
+        message: "Worker identity and company are required.",
+      });
+    }
+
+    const tasks = await getMyWorkerTasks({
+      userId,
+      companyId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: tasks,
+    });
+  } catch (error) {
+    console.error("Get my worker tasks error:", error);
+
+    return res.status(getErrorStatusCode(error)).json({
+      success: false,
+      message: getErrorMessage(
+        error,
+        "Unable to retrieve your assigned tasks."
+      ),
+    });
+  }
+}
+
+
+/* =========================================================
    GET WORKERS
    GET /api/workers
 ========================================================= */
