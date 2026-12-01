@@ -30,6 +30,7 @@ import {
   getWorkers,
   updateWorker,
 } from "@/services/workerService";
+import { createCompanyMember } from "@/services/projectMemberService";
 
 
 const STATUS_OPTIONS = [
@@ -317,10 +318,12 @@ function WorkerModal({
 
     try {
       await onSubmit({
-        companyMemberId: isEditing
-          ? undefined
-          : companyMemberId,
-
+        ...(isEditing ? {} : {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim(),
+          phone: phone.trim() || null,
+        }),
         trade: trade.trim(),
 
         employmentStatus,
@@ -395,49 +398,17 @@ function WorkerModal({
           )}
 
           {!isEditing && (
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Company member
-              </label>
-
-              <DropdownSelect
-                value={companyMemberId}
-                onChange={(event) =>
-                  setCompanyMemberId(
-                    event.target.value
-                  )
-                }
-                disabled={saving}
-                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-                <option value="">
-                  Select a company member
-                </option>
-
-                {availableMembers.map(
-                  (member) => (
-                    <option
-                      key={
-                        member.company_member_id
-                      }
-                      value={
-                        member.company_member_id
-                      }
-                    >
-                      {[
-                        member.first_name,
-                        member.last_name,
-                      ]
-                        .filter(Boolean)
-                        .join(" ") ||
-                        member.email}
-                      {member.role_name
-                        ? ` — ${member.role_name}`
-                        : ""}
-                    </option>
-                  )
-                )}
-              </DropdownSelect>
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+              <div className="mb-4">
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Worker account</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Enter the worker's details. SiteVoxa will create their worker account and email them a secure invitation to set their password.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <input value={firstName} onChange={e=>setFirstName(e.target.value)} placeholder="First name" disabled={saving} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+                <input value={lastName} onChange={e=>setLastName(e.target.value)} placeholder="Last name" disabled={saving} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+                <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" disabled={saving} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 sm:col-span-2" />
+                <input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Phone number (optional)" disabled={saving} className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500 focus:ring-4 focus:ring-green-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 sm:col-span-2" />
+              </div>
             </div>
           )}
 
